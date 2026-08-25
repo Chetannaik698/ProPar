@@ -4,4 +4,7 @@
   publish = "out"
 
 [build.environment]
+  PNPM_FLAGS = "--no-frozen-lockfile"
   NEXT_PUBLIC_API_URL = "https://propar-backend.onrender.com"
+  NEXT_PUBLIC_CHROME_STORE_URL = "https://chromewebstore.google.com/detail/fjooklahcpljejjjcojldnfhhbjgabpd?utm_source=item-share-cb"
+  NEXT_PUBLIC_EXTENSION_ID = "fjooklahcpljejjjcojldnfhhbjgabpd"
