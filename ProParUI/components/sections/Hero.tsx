@@ -7,6 +7,7 @@ import { fadeUp, fadeIn, viewportOnce } from "@/animations/variants";
 import { useReducedMotionSafe } from "@/hooks/useReducedMotionSafe";
 import { useAuth } from "@/components/AuthContext";
 import { useExtensionStatus } from "@/hooks/useExtensionStatus";
+import { CHROME_STORE_URL } from "@/lib/constants";
 
 const RAW_PROMPT = "write an email to my manager asking for a raise";
 
@@ -31,11 +32,7 @@ export default function Hero() {
 
   const handleAddClick = (e: React.MouseEvent) => {
     if (user) {
-      window.open(
-        process.env.NEXT_PUBLIC_CHROME_STORE_URL || "https://chromewebstore.google.com/detail/propaar-alpha",
-        "_blank",
-        "noopener,noreferrer"
-      );
+      window.open(CHROME_STORE_URL, "_blank", "noopener,noreferrer");
     }
   };
 

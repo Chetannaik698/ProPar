@@ -6,6 +6,7 @@ import { Chrome, CircleCheck } from "lucide-react";
 import { fadeUp, viewportOnce } from "@/animations/variants";
 import { useAuth } from "@/components/AuthContext";
 import { useExtensionStatus } from "@/hooks/useExtensionStatus";
+import { CHROME_STORE_URL } from "@/lib/constants";
 
 export default function FinalCTA() {
   const { user } = useAuth();
@@ -13,11 +14,7 @@ export default function FinalCTA() {
 
   const handleAddClick = (e: React.MouseEvent) => {
     if (user) {
-      window.open(
-        process.env.NEXT_PUBLIC_CHROME_STORE_URL || "https://chromewebstore.google.com/detail/propaar-alpha",
-        "_blank",
-        "noopener,noreferrer"
-      );
+      window.open(CHROME_STORE_URL, "_blank", "noopener,noreferrer");
     }
   };
   return (

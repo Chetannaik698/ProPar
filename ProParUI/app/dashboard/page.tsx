@@ -3,6 +3,7 @@
 import UserLayout from "@/components/UserLayout";
 import { useAuth } from "@/components/AuthContext";
 import { useExtensionStatus } from "@/hooks/useExtensionStatus";
+import { CHROME_STORE_URL } from "@/lib/constants";
 import { FileText, CheckCircle2, Clock, ShieldCheck } from "lucide-react";
 
 export default function DashboardPage() {
@@ -90,7 +91,7 @@ export default function DashboardPage() {
                 </div>
               </div>
               <a
-                href={process.env.NEXT_PUBLIC_CHROME_STORE_URL || "https://chromewebstore.google.com/detail/propaar-alpha"}
+                href={CHROME_STORE_URL}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex shrink-0 items-center justify-center gap-2 rounded-full bg-[#0B0D12] px-5 py-2.5 text-[13.5px] font-medium text-white shadow-sm transition-all hover:bg-gray-800 active:scale-[0.98]"

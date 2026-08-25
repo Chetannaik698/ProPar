@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { getBrowserName } from "@/lib/browserDetection";
 
-const EXTENSION_ID = process.env.NEXT_PUBLIC_EXTENSION_ID || "";
+import { EXTENSION_ID } from "@/lib/constants";
 
 export function useExtensionStatus() {
   const [browserName, setBrowserName] = useState<string>("Chrome");
