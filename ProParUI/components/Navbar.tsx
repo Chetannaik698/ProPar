@@ -2,15 +2,16 @@
 
 import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Menu, X, User, LogOut, ChevronDown } from "lucide-react";
+import { Menu, X, User, LogOut, ChevronDown, LayoutDashboard, ShieldCheck, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import Image from "next/image";
 import Link from "next/link";
 import { useAuth } from "@/components/AuthContext";
 import Logo from "@/components/Logo";
 import { CHROME_STORE_URL } from "@/lib/constants";
+import { useExtensionStatus } from "@/hooks/useExtensionStatus";
 
-const NAV_LINKS = [
+const BASE_NAV_LINKS = [
   { label: "Product", href: "#how-propaar-thinks" },
   { label: "Workflow", href: "#workflow" },
   { label: "Platforms", href: "#platforms" },
@@ -22,7 +23,12 @@ export default function Navbar() {
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
   const { user, logout } = useAuth();
+  const { isInstalled, browserName } = useExtensionStatus();
   const [dropdownOpen, setDropdownOpen] = useState(false);
+
+  const navLinks = isInstalled
+    ? [{ label: "Dashboard", href: "/dashboard" }, ...BASE_NAV_LINKS]
+    : BASE_NAV_LINKS;
 
   useEffect(() => {
     if (!dropdownOpen) return;
@@ -62,7 +68,7 @@ export default function Navbar() {
           <Logo href="#top" size={24} />
 
           <nav className="hidden items-center gap-1 md:flex" aria-label="Primary">
-            {NAV_LINKS.map((link) => (
+            {navLinks.map((link) => (
               <a
                 key={link.href}
                 href={link.href}
@@ -102,16 +108,52 @@ export default function Navbar() {
                       animate={{ opacity: 1, y: 0, scale: 1 }}
                       exit={{ opacity: 0, y: 8, scale: 0.95 }}
                       transition={{ duration: 0.15, ease: [0.16, 1, 0.3, 1] }}
-                      className="absolute right-0 mt-2 w-56 origin-top-right rounded-2xl border border-line bg-white p-2 shadow-lift z-50"
+                      className="absolute right-0 mt-2 w-64 origin-top-right rounded-2xl border border-line bg-white p-2 shadow-lift z-50"
                     >
                       <div className="px-3.5 py-2.5">
                         <p className="text-[14px] font-semibold text-ink leading-none">{user.name}</p>
                         <p className="mt-1.5 truncate text-[12px] text-ink-faint leading-none">{user.email}</p>
                       </div>
+
+                      <div className="h-px bg-line my-1" />
+
+                      <a
+                        href="/dashboard"
+                        className="flex items-center gap-2.5 rounded-xl px-3.5 py-2 text-[13.5px] font-medium text-ink transition-colors hover:bg-mist"
+                      >
+                        <LayoutDashboard size={15} className="text-accent" />
+                        Dashboard & Analytics
+                      </a>
+
+                      {isInstalled ? (
+                        <div className="mt-1 rounded-xl bg-green-50/80 p-2.5 border border-green-100">
+                          <div className="flex items-center gap-1.5 text-[12px] font-semibold text-green-800">
+                            <ShieldCheck size={14} className="text-green-600" />
+                            Extension Active ({browserName})
+                          </div>
+                          <a
+                            href="/dashboard#extension-settings"
+                            className="mt-1 flex items-center gap-1 text-[11.5px] text-red-600 hover:underline font-medium"
+                          >
+                            <Trash2 size={12} />
+                            Remove or Manage Extension
+                          </a>
+                        </div>
+                      ) : (
+                        <a
+                          href={CHROME_STORE_URL}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="mt-1 flex items-center justify-center gap-1.5 rounded-xl bg-ink px-3 py-2 text-[12.5px] font-medium text-white shadow-xs hover:bg-gray-800"
+                        >
+                          Add to {browserName}
+                        </a>
+                      )}
+
                       <div className="h-px bg-line my-1.5" />
                       <button
                         onClick={logout}
-                        className="flex w-full items-center gap-2 rounded-xl px-3.5 py-2.5 text-[14px] font-medium text-red-600 transition-colors hover:bg-red-50 text-left"
+                        className="flex w-full items-center gap-2 rounded-xl px-3.5 py-2 text-[13.5px] font-medium text-red-600 transition-colors hover:bg-red-50 text-left"
                       >
                         <LogOut size={14} />
                         Sign out
@@ -161,7 +203,7 @@ export default function Navbar() {
             className="container-content mt-2 md:hidden"
           >
             <div className="flex flex-col gap-1 rounded-2xl border border-line bg-white p-3 shadow-card">
-              {NAV_LINKS.map((link) => (
+              {navLinks.map((link) => (
                 <a
                   key={link.href}
                   href={link.href}
