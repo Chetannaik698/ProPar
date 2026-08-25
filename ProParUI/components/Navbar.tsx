@@ -8,6 +8,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useAuth } from "@/components/AuthContext";
 import Logo from "@/components/Logo";
+import { CHROME_STORE_URL } from "@/lib/constants";
 
 const NAV_LINKS = [
   { label: "Product", href: "#how-propaar-thinks" },
@@ -128,7 +129,9 @@ export default function Navbar() {
                   Sign in
                 </a>
                 <a
-                  href="/auth/login"
+                  href={CHROME_STORE_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
                   className="focus-ring rounded-full bg-ink px-4 py-2 text-[14px] font-medium text-white transition-transform hover:scale-[1.03] active:scale-[0.98]"
                 >
                   Add to Chrome
@@ -198,7 +201,9 @@ export default function Navbar() {
                 </div>
               ) : (
                 <a
-                  href="/auth/login"
+                  href={CHROME_STORE_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
                   onClick={() => setOpen(false)}
                   className="focus-ring mt-1 rounded-xl bg-ink px-3 py-2.5 text-center text-[15px] font-medium text-white"
                 >

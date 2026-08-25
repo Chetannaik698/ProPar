@@ -165,8 +165,9 @@ export default function Hero() {
                 </div>
               ) : (
                 <a
-                  href="/auth/login"
-                  onClick={handleAddClick}
+                  href={CHROME_STORE_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
                   className="focus-ring group inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-full bg-ink px-6 py-3.5 text-[15px] font-medium text-white shadow-soft transition-transform hover:scale-[1.02] active:scale-[0.98]"
                 >
                   <Chrome size={17} className="opacity-90" />

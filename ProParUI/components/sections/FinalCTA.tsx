@@ -47,8 +47,9 @@ export default function FinalCTA() {
             </div>
           ) : (
             <a
-              href="/auth/login"
-              onClick={handleAddClick}
+              href={CHROME_STORE_URL}
+              target="_blank"
+              rel="noopener noreferrer"
               className="focus-ring mt-9 inline-flex items-center gap-2 rounded-full bg-white px-7 py-3.5 text-[15px] font-medium text-ink transition-transform hover:scale-[1.03] active:scale-[0.98]"
             >
               <Chrome size={17} />
