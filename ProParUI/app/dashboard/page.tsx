@@ -2,10 +2,12 @@
 
 import UserLayout from "@/components/UserLayout";
 import { useAuth } from "@/components/AuthContext";
-import { FileText, CheckCircle2, AlertCircle, Clock } from "lucide-react";
+import { useExtensionStatus } from "@/hooks/useExtensionStatus";
+import { FileText, CheckCircle2, Clock, ShieldCheck } from "lucide-react";
 
 export default function DashboardPage() {
   const { user } = useAuth();
+  const { isInstalled, browserName } = useExtensionStatus();
 
   return (
     <UserLayout>
@@ -52,16 +54,51 @@ export default function DashboardPage() {
 
         {/* Extensions status */}
         <div className="rounded-2xl border border-[#E7E9EC] bg-white p-6 shadow-sm">
-          <h2 className="text-[16px] font-semibold text-[#0B0D12] mb-4">Chrome Extension Status</h2>
-          <div className="flex items-center gap-4 rounded-xl bg-green-50/50 border border-green-100 p-4">
-            <CheckCircle2 className="h-6 w-6 text-green-500 shrink-0" />
-            <div>
-              <p className="text-[14.5px] font-semibold text-green-900">Active and Connected</p>
-              <p className="text-[13px] text-green-700 mt-0.5">
-                ProPaar is scanning your writing locally and protecting your composer windows.
-              </p>
+          <h2 className="text-[16px] font-semibold text-[#0B0D12] mb-4">
+            {browserName} Extension Status
+          </h2>
+          {isInstalled ? (
+            <div className="flex items-center gap-4 rounded-xl bg-green-50/70 border border-green-200/80 p-5">
+              <div className="rounded-full bg-green-100 p-2 text-green-600">
+                <ShieldCheck className="h-6 w-6 text-green-600" />
+              </div>
+              <div>
+                <p className="text-[15px] font-semibold text-green-950 flex items-center gap-2">
+                  <span>ProPaar Alpha is Active & Connected</span>
+                  <span className="rounded-full bg-green-200 px-2 py-0.5 text-[11px] font-bold text-green-800 uppercase">
+                    Live
+                  </span>
+                </p>
+                <p className="text-[13px] text-green-800 mt-0.5">
+                  Installed in {browserName}. Protecting your composer windows on ChatGPT, Claude, Gemini, & Gmail.
+                </p>
+              </div>
             </div>
-          </div>
+          ) : (
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-xl bg-gradient-to-r from-blue-50/50 to-indigo-50/30 border border-blue-100/80 p-5">
+              <div className="flex items-start sm:items-center gap-3.5">
+                <div className="rounded-full bg-blue-100 p-2 text-[#2F5DE0]">
+                  <CheckCircle2 className="h-5 w-5 text-[#2F5DE0]" />
+                </div>
+                <div>
+                  <p className="text-[14.5px] font-semibold text-[#0B0D12]">
+                    ProPaar Alpha Extension is not detected
+                  </p>
+                  <p className="text-[13px] text-[#8A8F98] mt-0.5">
+                    Install the extension to start scanning your prompts directly inside {browserName}.
+                  </p>
+                </div>
+              </div>
+              <a
+                href={process.env.NEXT_PUBLIC_CHROME_STORE_URL || "https://chromewebstore.google.com/detail/propaar-alpha"}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex shrink-0 items-center justify-center gap-2 rounded-full bg-[#0B0D12] px-5 py-2.5 text-[13.5px] font-medium text-white shadow-sm transition-all hover:bg-gray-800 active:scale-[0.98]"
+              >
+                Add to {browserName} →
+              </a>
+            </div>
+          )}
         </div>
 
         {/* Recent scan logs */}

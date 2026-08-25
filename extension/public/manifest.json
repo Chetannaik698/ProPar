@@ -34,6 +34,13 @@
   "host_permissions": [
     "https://propar-backend.onrender.com/*"
   ],
+  "externally_connectable": {
+    "matches": [
+      "http://localhost:3000/*",
+      "https://*.propaar.com/*",
+      "https://*.netlify.app/*"
+    ]
+  },
   "content_scripts": [
     {
       "matches": [
@@ -41,7 +48,10 @@
         "https://gemini.google.com/*",
         "https://gemini.googleusercontent.com/*",
         "https://claude.ai/*",
-        "https://mail.google.com/*"
+        "https://mail.google.com/*",
+        "http://localhost:3000/*",
+        "https://*.propaar.com/*",
+        "https://*.netlify.app/*"
       ],
       "js": ["content.js"],
       "run_at": "document_idle"
@@ -59,7 +69,10 @@
         "https://gemini.google.com/*",
         "https://gemini.googleusercontent.com/*",
         "https://claude.ai/*",
-        "https://mail.google.com/*"
+        "https://mail.google.com/*",
+        "http://localhost:3000/*",
+        "https://*.propaar.com/*",
+        "https://*.netlify.app/*"
       ]
     }
   ]

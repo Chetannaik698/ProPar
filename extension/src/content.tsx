@@ -4,6 +4,14 @@ import { ProPaarExtension } from './app/ProPaarExtension';
 import styles from './styles/index.css?inline';
 
 function mount(): void {
+  // Announce extension presence to host webpage (ProParUI)
+  window.postMessage({ type: 'PROPAR_EXTENSION_INSTALLED', version: '0.1.0' }, '*');
+  window.addEventListener('message', (event) => {
+    if (event.data?.type === 'PROPAR_EXTENSION_PING') {
+      window.postMessage({ type: 'PROPAR_EXTENSION_INSTALLED', version: '0.1.0' }, '*');
+    }
+  });
+
   if (document.getElementById('propaar-extension-root')) {
     console.debug('[ProPaar] Content script already mounted');
     return;

@@ -5,35 +5,19 @@ import { motion } from "framer-motion";
 import { Chrome, CircleCheck } from "lucide-react";
 import { fadeUp, viewportOnce } from "@/animations/variants";
 import { useAuth } from "@/components/AuthContext";
+import { useExtensionStatus } from "@/hooks/useExtensionStatus";
 
 export default function FinalCTA() {
   const { user } = useAuth();
-  const [isAdded, setIsAdded] = useState(false);
-
-  useEffect(() => {
-    if (typeof window !== "undefined") {
-      setIsAdded(localStorage.getItem("propar_added_to_chrome") === "true");
-    }
-  }, []);
-
-  useEffect(() => {
-    const handleStorageChange = () => {
-      setIsAdded(localStorage.getItem("propar_added_to_chrome") === "true");
-    };
-    window.addEventListener("storage", handleStorageChange);
-    window.addEventListener("propar_chrome_added", handleStorageChange);
-    return () => {
-      window.removeEventListener("storage", handleStorageChange);
-      window.removeEventListener("propar_chrome_added", handleStorageChange);
-    };
-  }, []);
+  const { isInstalled, browserName } = useExtensionStatus();
 
   const handleAddClick = (e: React.MouseEvent) => {
     if (user) {
-      e.preventDefault();
-      localStorage.setItem("propar_added_to_chrome", "true");
-      setIsAdded(true);
-      window.dispatchEvent(new Event("propar_chrome_added"));
+      window.open(
+        process.env.NEXT_PUBLIC_CHROME_STORE_URL || "https://chromewebstore.google.com/detail/propaar-alpha",
+        "_blank",
+        "noopener,noreferrer"
+      );
     }
   };
   return (
@@ -57,12 +41,12 @@ export default function FinalCTA() {
           <p className="mx-auto mt-5 max-w-[42ch] text-[16px] text-white/70">
             Free to install. Works the moment you open Gmail, LinkedIn, or your favorite AI assistant.
           </p>
-          {user && isAdded ? (
+          {isInstalled ? (
             <div
-              className="mt-9 inline-flex items-center gap-2 rounded-full bg-green-500 px-7 py-3.5 text-[15px] font-semibold text-white shadow-soft transition-all duration-300"
+              className="mt-9 inline-flex items-center gap-2 rounded-full bg-green-600 px-7 py-3.5 text-[15px] font-semibold text-white shadow-soft transition-all duration-300"
             >
               <CircleCheck size={18} className="stroke-[2.5]" />
-              ProPaar is added
+              Added to {browserName}
             </div>
           ) : (
             <a
@@ -71,7 +55,7 @@ export default function FinalCTA() {
               className="focus-ring mt-9 inline-flex items-center gap-2 rounded-full bg-white px-7 py-3.5 text-[15px] font-medium text-ink transition-transform hover:scale-[1.03] active:scale-[0.98]"
             >
               <Chrome size={17} />
-              Add to Chrome — it&rsquo;s free
+              Add to {browserName} — it&rsquo;s free
             </a>
           )}
         </motion.div>

@@ -203,3 +203,11 @@ chrome.commands?.onCommand?.addListener((command) => {
     });
   }
 });
+
+// External listener for ProParUI website health check / status detection
+chrome.runtime.onMessageExternal?.addListener((message: unknown, _sender, sendResponse: (response: unknown) => void) => {
+  if (typeof message === 'object' && message !== null && (message as { type?: string }).type === 'PROPAR_PING') {
+    sendResponse({ ok: true, version: '0.1.0', installed: true });
+  }
+});
+

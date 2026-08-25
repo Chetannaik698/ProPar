@@ -6,6 +6,7 @@ import { Chrome, PlayCircle, CircleCheck, Search, Eye, Sparkles } from "lucide-r
 import { fadeUp, fadeIn, viewportOnce } from "@/animations/variants";
 import { useReducedMotionSafe } from "@/hooks/useReducedMotionSafe";
 import { useAuth } from "@/components/AuthContext";
+import { useExtensionStatus } from "@/hooks/useExtensionStatus";
 
 const RAW_PROMPT = "write an email to my manager asking for a raise";
 
@@ -23,35 +24,18 @@ type Stage = "typing" | "analyzing" | "revealing" | "final" | "hold";
 export default function Hero() {
   const prefersReduced = useReducedMotionSafe();
   const { user } = useAuth();
+  const { isInstalled, browserName } = useExtensionStatus();
   const [stage, setStage] = useState<Stage>("typing");
   const [typed, setTyped] = useState("");
   const [visibleFindings, setVisibleFindings] = useState(0);
-  const [isAdded, setIsAdded] = useState(false);
-
-  useEffect(() => {
-    if (typeof window !== "undefined") {
-      setIsAdded(localStorage.getItem("propar_added_to_chrome") === "true");
-    }
-  }, []);
-
-  useEffect(() => {
-    const handleStorageChange = () => {
-      setIsAdded(localStorage.getItem("propar_added_to_chrome") === "true");
-    };
-    window.addEventListener("storage", handleStorageChange);
-    window.addEventListener("propar_chrome_added", handleStorageChange);
-    return () => {
-      window.removeEventListener("storage", handleStorageChange);
-      window.removeEventListener("propar_chrome_added", handleStorageChange);
-    };
-  }, []);
 
   const handleAddClick = (e: React.MouseEvent) => {
     if (user) {
-      e.preventDefault();
-      localStorage.setItem("propar_added_to_chrome", "true");
-      setIsAdded(true);
-      window.dispatchEvent(new Event("propar_chrome_added"));
+      window.open(
+        process.env.NEXT_PUBLIC_CHROME_STORE_URL || "https://chromewebstore.google.com/detail/propaar-alpha",
+        "_blank",
+        "noopener,noreferrer"
+      );
     }
   };
 
@@ -128,7 +112,7 @@ export default function Hero() {
           variants={{ visible: { transition: { staggerChildren: 0.1 } } }}
         >
           <motion.p variants={fadeUp} className="eyebrow mb-6">
-            Now in Chrome — works everywhere you write
+            Now in {browserName} — works everywhere you write
           </motion.p>
 
           <motion.h1
@@ -147,7 +131,7 @@ export default function Hero() {
 
           <motion.div variants={fadeUp} className="mt-9 flex flex-col gap-3 sm:flex-row sm:items-center">
             <div className="relative inline-block w-full sm:w-auto">
-              {user && !isAdded && (
+              {user && !isInstalled && (
                 <motion.div
                   initial={{ opacity: 0, y: -10 }}
                   animate={{ opacity: 1, y: [0, -6, 0] }}
@@ -175,12 +159,12 @@ export default function Hero() {
                   </svg>
                 </motion.div>
               )}
-              {user && isAdded ? (
+              {isInstalled ? (
                 <div
-                  className="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-full bg-green-500 px-6 py-3.5 text-[15px] font-semibold text-white shadow-soft transition-all duration-300"
+                  className="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-full bg-green-600 px-6 py-3.5 text-[15px] font-semibold text-white shadow-soft transition-all duration-300"
                 >
                   <CircleCheck size={18} className="stroke-[2.5]" />
-                  ProPaar is added
+                  Added to {browserName}
                 </div>
               ) : (
                 <a
@@ -189,7 +173,7 @@ export default function Hero() {
                   className="focus-ring group inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-full bg-ink px-6 py-3.5 text-[15px] font-medium text-white shadow-soft transition-transform hover:scale-[1.02] active:scale-[0.98]"
                 >
                   <Chrome size={17} className="opacity-90" />
-                  Add to Chrome
+                  Add to {browserName}
                 </a>
               )}
             </div>
