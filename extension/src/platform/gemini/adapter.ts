@@ -113,7 +113,7 @@ function readGeminiComposerText(element: HTMLElement): string {
 export const geminiAdapter: ActivePlatformAdapter = {
   id: 'gemini',
   platformName: 'Gemini',
-  backendPlatform: 'chatgpt',
+  backendPlatform: 'gemini',
   communicationStyle: 'Conversational assistant prompt with review-before-send composer behavior.',
   labels: {
     emptyTitle: 'Start typing in Gemini.',

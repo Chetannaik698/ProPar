@@ -5,7 +5,6 @@ import { geminiAdapter } from '../gemini/adapter';
 import { claudeAdapter } from '../claude/adapter';
 import { linkedinAdapter } from '../linkedin/adapter';
 import { gmailAdapter } from '../gmail/adapter';
-import { perplexityAdapter } from '../perplexity/adapter';
 import type { ActivePlatformAdapter } from './types';
 
 export const platformContextAdapters = [
@@ -47,7 +46,7 @@ export function getPlatformContextAdapter(platformName: string): PlatformContext
   );
 }
 
-export const activePlatformAdapters = [chatGptAdapter, geminiAdapter, claudeAdapter, gmailAdapter] satisfies ActivePlatformAdapter[];
+export const activePlatformAdapters = [chatGptAdapter, geminiAdapter, claudeAdapter, gmailAdapter, linkedinAdapter] satisfies ActivePlatformAdapter[];
 export const platformDetector = new PlatformDetector(activePlatformAdapters);
 
 export function getActivePlatformAdapter(location: Location = window.location): ActivePlatformAdapter {

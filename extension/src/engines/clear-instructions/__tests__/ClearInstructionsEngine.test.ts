@@ -1,9 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { ClearInstructionsEngine } from '../ClearInstructionsEngine';
-import { RuleLoader } from '../RuleLoader';
-import { RuleEvaluator } from '../RuleEvaluator';
-import { ScoringService } from '../ScoringService';
-import { RecommendationBuilder } from '../RecommendationBuilder';
 import type { InstructionRule } from '../types';
 
 import { defaultRules } from '../rules';

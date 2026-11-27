@@ -1,7 +1,7 @@
 import type { AnalysisResponse, ClarificationAnswer, HistoryItem } from '../types/analysis';
-import type { PlatformId } from '../../../platform/adapters/types';
+import type { BackendPlatformId } from '../../../platform/adapters/types';
 
-const API_URL = import.meta.env.VITE_API_URL || 'https://propar-backend.onrender.com/api/v1/analyze';
+const API_URL = __PROPAAR_ANALYSIS_API_URL__;
 const TIMEOUT_MS = 75_000;
 
 type AnalysisErrorCode = 'network' | 'timeout' | 'invalid' | 'unknown' | 'rate_limit' | 'provider';
@@ -34,15 +34,8 @@ interface BackgroundAnalyzeResponse {
 }
 
 function simplifyBackendMessage(message: string, providerCode?: string): string {
-  const modelMatch = message.match(/model:\s*([^\n" ]+)/i);
-  const model = modelMatch?.[1];
-
   if (providerCode === 'RATE_LIMIT' || /quota|rate limit|RESOURCE_EXHAUSTED/i.test(message)) {
-    if (model === 'gemini-2.5-flash') {
-      return 'Google Gemini is rate-limited on gemini-2.5-flash. Redeploy the backend with GEMINI_MODEL=gemini-3.1-flash-lite, then retry.';
-    }
-
-    return `Google Gemini is rate-limited${model ? ` on ${model}` : ''}. Please retry after the quota window resets.`;
+    return 'The analysis service has reached its request limit. Please try again later.';
   }
 
   return message || 'Backend analysis failed.';
@@ -74,7 +67,7 @@ function canUseExtensionMessaging(): boolean {
 
 function sendAnalyzeMessage(
   prompt: string,
-  platform: PlatformId,
+  platform: BackendPlatformId,
   clarificationAnswers?: ClarificationAnswer[],
   history?: HistoryItem[],
 ): Promise<AnalysisResponse> {
@@ -118,7 +111,7 @@ function sendAnalyzeMessage(
 
 async function fetchAnalyzeDirect(
   prompt: string,
-  platform: PlatformId,
+  platform: BackendPlatformId,
   signal: AbortSignal,
   clarificationAnswers?: ClarificationAnswer[],
   history?: HistoryItem[],
@@ -160,7 +153,7 @@ async function fetchAnalyzeDirect(
 
 export async function analyzePrompt(
   prompt: string,
-  platform: PlatformId = 'chatgpt',
+  platform: BackendPlatformId = 'chatgpt',
   signal?: AbortSignal,
   clarificationAnswers?: ClarificationAnswer[],
   history?: HistoryItem[],

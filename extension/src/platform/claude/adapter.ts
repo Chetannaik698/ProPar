@@ -186,7 +186,7 @@ export const claudeAdapter: ActivePlatformAdapter = {
   },
   getAnchorElement(composer: HTMLElement | null): HTMLElement | null {
     if (!composer) return null;
-    const secondary = this.getSecondaryActionButton(composer);
+    const secondary = this.getSecondaryActionButton?.(composer);
     if (secondary && secondary.isConnected && isVisibleElement(secondary)) {
       return secondary;
     }

@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, FormEvent, useEffect } from "react";
-import { useRouter } from "next/navigation";
+import { useState, FormEvent, useEffect, Suspense } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import Image from "next/image";
@@ -18,6 +18,7 @@ import {
 } from "@/lib/auth";
 import { useAuth } from "@/components/AuthContext";
 import Logo from "@/components/Logo";
+import { redirectAfterAuth } from "@/lib/authRedirect";
 
 // ============================================
 // Social Provider Icons
@@ -68,8 +69,9 @@ const itemVariants = {
   },
 };
 
-export default function LoginPage() {
+function LoginContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { login: contextLogin } = useAuth();
 
   const [step, setStep] = useState<"email" | "password" | "signup" | "forgot">("email");
@@ -82,6 +84,17 @@ export default function LoginPage() {
 
   const googleClientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || "";
   const appleClientId = process.env.NEXT_PUBLIC_APPLE_CLIENT_ID || "";
+
+  useEffect(() => {
+    const redirectParam = searchParams.get("redirect");
+    if (redirectParam) {
+      sessionStorage.setItem("propar_redirect_after_auth", redirectParam);
+    }
+  }, [searchParams]);
+
+  const handlePostAuthRedirect = () => {
+    redirectAfterAuth(searchParams.get("redirect"), (path) => router.push(path));
+  };
 
   // Dynamic Headings & Descriptions
   const headingText = {
@@ -143,7 +156,7 @@ export default function LoginPage() {
     try {
       const res = await googleLogin(response.credential);
       contextLogin(res.user);
-      router.push("/");
+      handlePostAuthRedirect();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Google sign-in failed.");
     } finally {
@@ -169,7 +182,7 @@ export default function LoginPage() {
 
       const res = await appleLogin(idToken, appleUser);
       contextLogin(res.user);
-      router.push("/");
+      handlePostAuthRedirect();
     } catch (err: any) {
       if (err?.error === "popup_closed_by_user" || err?.error === "user_cancelled") {
         return;
@@ -229,11 +242,15 @@ export default function LoginPage() {
     try {
       const response = await loginUser(email.toLowerCase().trim(), password);
       contextLogin(response.user);
-      router.push("/");
+      handlePostAuthRedirect();
     } catch (err: any) {
       if (err.errorType === "Unverified email") {
         sessionStorage.setItem("propar_verify_email", email.toLowerCase().trim());
         sessionStorage.setItem("propar_dev_mode_console_only", "true");
+        const redirectParam = searchParams.get("redirect");
+        if (redirectParam) {
+          sessionStorage.setItem("propar_redirect_after_auth", redirectParam);
+        }
         router.push("/auth/verify");
       } else {
         setError(err.message || "Failed to sign in. Please check your credentials.");
@@ -258,6 +275,10 @@ export default function LoginPage() {
     try {
       const response = await registerUser(email.toLowerCase().trim(), name.trim(), password);
       sessionStorage.setItem("propar_verify_email", email.toLowerCase().trim());
+      const redirectParam = searchParams.get("redirect");
+      if (redirectParam) {
+        sessionStorage.setItem("propar_redirect_after_auth", redirectParam);
+      }
       if ((response as any).devModeConsoleOnly) {
         sessionStorage.setItem("propar_dev_mode_console_only", "true");
       } else {
@@ -675,5 +696,19 @@ export default function LoginPage() {
         onLoad={initApple}
       />
     </div>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex min-h-screen items-center justify-center bg-[#FAFBFC]">
+          <Loader2 className="h-8 w-8 animate-spin text-[#2F5DE0]" />
+        </div>
+      }
+    >
+      <LoginContent />
+    </Suspense>
   );
 }

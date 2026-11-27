@@ -24,7 +24,7 @@ function markVisible(element: HTMLElement, width = 160, height = 32): void {
       width,
       height,
       toJSON: () => ({}),
-    }) as DOMRect;
+    });
 }
 
 function createComposerText(text: string): HTMLElement {

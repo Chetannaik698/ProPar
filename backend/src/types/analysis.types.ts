@@ -10,7 +10,8 @@ export interface AnalysisRequest {
   history?: HistoryItem[];
 }
 
-export type PlatformId = 'chatgpt' | 'claude' | 'linkedin' | 'gmail';
+export const ANALYSIS_PLATFORMS = ['chatgpt', 'claude', 'gemini', 'linkedin', 'gmail'] as const;
+export type PlatformId = (typeof ANALYSIS_PLATFORMS)[number];
 
 export interface ClarificationAnswer {
   questionId: string;

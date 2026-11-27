@@ -13,7 +13,7 @@ const FAQS: FaqItem[] = [
   },
   {
     question: "Which platforms does ProPaar work in?",
-    answer: "ProPaar runs as a Chrome extension across ChatGPT, Claude, Gemini, Gmail, Outlook, and LinkedIn, with more platforms on the way.",
+    answer: "The ProPaar extension supports ChatGPT, Claude, Gemini, Gmail, and LinkedIn on desktop Chrome.",
   },
   {
     question: "Does ProPaar store what I write?",

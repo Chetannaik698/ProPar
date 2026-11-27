@@ -28,6 +28,15 @@ export function getBrowserName(): string {
     return "Comet";
   }
 
-  // Default Chrome
-  return "Chrome";
+  if (/Firefox\/|FxiOS\//.test(userAgent)) return "Firefox";
+  if (/Chrome\/|CriOS\//.test(userAgent)) return "Chrome";
+  if (userAgent.includes("Safari/")) return "Safari";
+  return "Browser";
+}
+
+export function canInstallExtension(): boolean {
+  const { userAgent, maxTouchPoints } = navigator;
+  const isMobile = /Android|Mobile|iPhone|iPad|iPod/i.test(userAgent)
+    || (userAgent.includes("Macintosh") && maxTouchPoints > 1);
+  return /Chrome\/\d+/.test(userAgent) && !isMobile;
 }

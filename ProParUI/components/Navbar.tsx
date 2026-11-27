@@ -23,7 +23,7 @@ export default function Navbar() {
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
   const { user, logout } = useAuth();
-  const { isInstalled, browserName } = useExtensionStatus();
+  const { isInstalled, browserName, canInstall } = useExtensionStatus();
   const [dropdownOpen, setDropdownOpen] = useState(false);
 
   const navLinks = isInstalled
@@ -139,7 +139,7 @@ export default function Navbar() {
                             Remove or Manage Extension
                           </a>
                         </div>
-                      ) : (
+                      ) : canInstall ? (
                         <a
                           href={CHROME_STORE_URL}
                           target="_blank"
@@ -148,7 +148,7 @@ export default function Navbar() {
                         >
                           Add to {browserName}
                         </a>
-                      )}
+                      ) : null}
 
                       <div className="h-px bg-line my-1.5" />
                       <button
@@ -170,14 +170,12 @@ export default function Navbar() {
                 >
                   Sign in
                 </a>
-                <a
-                  href={CHROME_STORE_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
+                {canInstall && <a
+                  href="/auth/login?redirect=extension"
                   className="focus-ring rounded-full bg-ink px-4 py-2 text-[14px] font-medium text-white transition-transform hover:scale-[1.03] active:scale-[0.98]"
                 >
-                  Add to Chrome
-                </a>
+                  Add to {browserName}
+                </a>}
               </>
             )}
           </div>
@@ -242,15 +240,20 @@ export default function Navbar() {
                   </button>
                 </div>
               ) : (
-                <a
-                  href={CHROME_STORE_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={() => setOpen(false)}
-                  className="focus-ring mt-1 rounded-xl bg-ink px-3 py-2.5 text-center text-[15px] font-medium text-white"
-                >
-                  Add to Chrome
-                </a>
+                <>
+                  <a href="/auth/login" onClick={() => setOpen(false)} className="focus-ring rounded-xl px-3 py-2.5 text-[15px] text-ink-soft hover:bg-mist">
+                    Sign in
+                  </a>
+                  {canInstall && (
+                    <a
+                      href="/auth/login?redirect=extension"
+                      onClick={() => setOpen(false)}
+                      className="focus-ring mt-1 rounded-xl bg-ink px-3 py-2.5 text-center text-[15px] font-medium text-white"
+                    >
+                      Add to {browserName}
+                    </a>
+                  )}
+                </>
               )}
             </div>
           </motion.div>

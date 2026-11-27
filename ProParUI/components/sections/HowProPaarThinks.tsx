@@ -59,7 +59,7 @@ const FEATURES = [
   {
     icon: Layers,
     title: "Cross-platform intelligence",
-    description: "The same review, tuned to the norms of email, LinkedIn, and every major AI assistant.",
+    description: "The same review, tuned for Gmail, LinkedIn, ChatGPT, Claude, and Gemini.",
   },
   {
     icon: ShieldCheck,

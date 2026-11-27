@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "ProPaar Alpha",
-  "description": "Think better before you send on ChatGPT, Gemini, and Claude.",
+  "description": "Think better before you send on ChatGPT, Claude, Gemini, Gmail, and LinkedIn.",
   "version": "0.1.0",
   "minimum_chrome_version": "120",
   "icons": {
@@ -49,6 +49,7 @@
         "https://gemini.googleusercontent.com/*",
         "https://claude.ai/*",
         "https://mail.google.com/*",
+        "https://*.linkedin.com/*",
         "http://localhost:3000/*",
         "https://*.propaar.com/*",
         "https://*.netlify.app/*"
@@ -70,6 +71,7 @@
         "https://gemini.googleusercontent.com/*",
         "https://claude.ai/*",
         "https://mail.google.com/*",
+        "https://*.linkedin.com/*",
         "http://localhost:3000/*",
         "https://*.propaar.com/*",
         "https://*.netlify.app/*"

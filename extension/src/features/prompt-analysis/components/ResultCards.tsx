@@ -3,7 +3,7 @@ import { ArrowUpRight, Check, CheckCircle2, Clipboard, FilePenLine, LoaderCircle
 import { analysisSteps } from '../model/analysis';
 import type { CopyState } from './ResultsView';
 import type { FormattedPrompt, FormattedPromptBlock } from '../services/promptFormatter';
-import type { AssumptionAnalysisItem, BlindSpotItem, ExpertConsiderationItem, GoalDiscovery, InferredGoalItem, MissingContextItem, RecommendationItem } from '../types/analysis';
+import type { AssumptionAnalysisItem, BlindSpotItem, ExpertConsiderationItem, GoalDiscovery, InferredGoalItem, MissingContextItem, PreFlightSimulation, RecommendationItem } from '../types/analysis';
 import type { PlatformLabels } from '../../../platform/adapters/types';
 import { getActivePlatformAdapter } from '../../../platform/adapters/registry';
 
@@ -374,7 +374,7 @@ export function SuccessToast({ message }: { message: string }) {
   );
 }
 
-export function PreFlightSimulationCard({ preFlight }: { preFlight?: any }) {
+export function PreFlightSimulationCard({ preFlight }: { preFlight?: PreFlightSimulation }) {
   if (!preFlight || !preFlight.failureVectors?.length) return null;
 
   const riskColors: Record<string, { bg: string; border: string; text: string }> = {
@@ -408,7 +408,7 @@ export function PreFlightSimulationCard({ preFlight }: { preFlight?: any }) {
       </div>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginTop: '12px' }}>
-        {preFlight.failureVectors.map((vector: any, idx: number) => (
+        {preFlight.failureVectors.map((vector, idx) => (
           <div key={idx} style={{
             padding: '10px 12px',
             borderRadius: '8px',

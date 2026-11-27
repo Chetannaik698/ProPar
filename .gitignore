@@ -4,6 +4,7 @@ node_modules/
 
 # Build outputs & cache
 dist/
+extension/dist-local/
 dist.zip
 .next/
 out/

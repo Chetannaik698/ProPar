@@ -1,6 +1,5 @@
 "use client";
 
-import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import { Chrome, CircleCheck } from "lucide-react";
 import { fadeUp, viewportOnce } from "@/animations/variants";
@@ -10,13 +9,7 @@ import { CHROME_STORE_URL } from "@/lib/constants";
 
 export default function FinalCTA() {
   const { user } = useAuth();
-  const { isInstalled, browserName } = useExtensionStatus();
-
-  const handleAddClick = (e: React.MouseEvent) => {
-    if (user) {
-      window.open(CHROME_STORE_URL, "_blank", "noopener,noreferrer");
-    }
-  };
+  const { isInstalled, browserName, canInstall } = useExtensionStatus();
   return (
     <section id="final-cta" className="py-24 md:py-32">
       <div className="container-content">
@@ -36,9 +29,13 @@ export default function FinalCTA() {
             Think before you send.
           </h2>
           <p className="mx-auto mt-5 max-w-[42ch] text-[16px] text-white/70">
-            Free to install. Works the moment you open Gmail, LinkedIn, or your favorite AI assistant.
+            Free to install on desktop Chrome. Review drafts in Gmail, LinkedIn, ChatGPT, Claude, and Gemini.
           </p>
-          {isInstalled ? (
+          {!canInstall ? (
+            <a href="#workflow" className="focus-ring mt-9 inline-flex rounded-full bg-white px-7 py-3.5 text-[15px] font-medium text-ink">
+              Watch demo
+            </a>
+          ) : isInstalled ? (
             <div
               className="mt-9 inline-flex items-center gap-2 rounded-full bg-green-600 px-7 py-3.5 text-[15px] font-semibold text-white shadow-soft transition-all duration-300"
             >
@@ -47,9 +44,9 @@ export default function FinalCTA() {
             </div>
           ) : (
             <a
-              href={CHROME_STORE_URL}
-              target="_blank"
-              rel="noopener noreferrer"
+              href={user ? CHROME_STORE_URL : "/auth/login?redirect=extension"}
+              target={user ? "_blank" : undefined}
+              rel={user ? "noopener noreferrer" : undefined}
               className="focus-ring mt-9 inline-flex items-center gap-2 rounded-full bg-white px-7 py-3.5 text-[15px] font-medium text-ink transition-transform hover:scale-[1.03] active:scale-[0.98]"
             >
               <Chrome size={17} />

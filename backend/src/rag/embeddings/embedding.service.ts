@@ -2,8 +2,8 @@ import { createHash } from 'node:crypto';
 import type { EmbeddingProvider } from '../types/rag.types.js';
 
 export class LocalEmbeddingProvider implements EmbeddingProvider {
-  public readonly name = 'LocalTFIDFEmbeddingProvider';
-  private readonly dimension = 128;
+  public readonly name = 'LocalEmbeddingProvider';
+  private readonly dimension = 2048;
 
   public async embedText(text: string): Promise<number[]> {
     const tokens = this.tokenize(text);
@@ -15,16 +15,16 @@ export class LocalEmbeddingProvider implements EmbeddingProvider {
 
     for (const token of tokens) {
       const hash = this.hashToken(token);
-      const index = Math.abs(hash) % this.dimension;
+      const index = (hash >>> 0) % this.dimension;
       const sign = hash >= 0 ? 1 : -1;
       vector[index] = (vector[index] ?? 0) + sign;
     }
 
-    // Also extract word 2-grams for semantic context matching
+    // Word pairs retain some phrase context for lexical matching.
     for (let i = 0; i < tokens.length - 1; i += 1) {
       const bigram = `${tokens[i]!}_${tokens[i + 1]!}`;
       const hash = this.hashToken(bigram);
-      const index = Math.abs(hash) % this.dimension;
+      const index = (hash >>> 0) % this.dimension;
       const sign = hash >= 0 ? 1 : -1;
       vector[index] = (vector[index] ?? 0) + sign * 1.5;
     }
@@ -47,16 +47,15 @@ export class LocalEmbeddingProvider implements EmbeddingProvider {
   private tokenize(text: string): string[] {
     return text
       .toLowerCase()
-      .replace(/[^\w\s]/g, ' ')
+      .replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ')
       .split(/\s+/)
       .filter((token) => token.length > 1);
   }
 
   private hashToken(token: string): number {
-    let hash = 0;
+    let hash = 0x811c9dc5;
     for (let i = 0; i < token.length; i += 1) {
-      hash = (hash << 5) - hash + token.charCodeAt(i);
-      hash |= 0;
+      hash = Math.imul(hash ^ token.charCodeAt(i), 0x01000193);
     }
     return hash;
   }
@@ -85,6 +84,10 @@ export class EmbeddingService {
     const embedding = await this.provider.embedText(text);
     this.cache.set(key, embedding);
     return embedding;
+  }
+
+  public async embedQuery(text: string): Promise<number[]> {
+    return this.provider.embedText(text);
   }
 
   public async embedBatch(texts: string[]): Promise<number[][]> {

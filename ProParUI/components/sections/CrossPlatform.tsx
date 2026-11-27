@@ -3,7 +3,7 @@
 import { motion } from "framer-motion";
 import { fadeUp, stagger, viewportOnce } from "@/animations/variants";
 
-const PLATFORMS = ["ChatGPT", "Claude", "Gemini", "Gmail", "Outlook", "LinkedIn"];
+const PLATFORMS = ["ChatGPT", "Claude", "Gemini", "Gmail", "LinkedIn"];
 
 export default function CrossPlatform() {
   return (
@@ -25,7 +25,7 @@ export default function CrossPlatform() {
           variants={fadeUp}
           className="section-heading mx-auto max-w-[36ch]"
         >
-          One extension. Every place you write.
+          One extension for prompts, emails, and posts.
         </motion.h2>
 
         <motion.div

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { ANALYSIS_PLATFORMS } from '../types/analysis.types.js';
 
 const clarificationAnswerSchema = z.object({
   questionId: z
@@ -19,7 +20,7 @@ const historyItemSchema = z.object({
 });
 
 export const analysisRequestSchema = z.object({
-  platform: z.enum(['chatgpt', 'claude', 'linkedin', 'gmail']).default('chatgpt'),
+  platform: z.enum(ANALYSIS_PLATFORMS).default('chatgpt'),
   prompt: z
     .string()
     .trim()

@@ -25,16 +25,10 @@ type Stage = "typing" | "analyzing" | "revealing" | "final" | "hold";
 export default function Hero() {
   const prefersReduced = useReducedMotionSafe();
   const { user } = useAuth();
-  const { isInstalled, browserName } = useExtensionStatus();
+  const { isInstalled, browserName, canInstall } = useExtensionStatus();
   const [stage, setStage] = useState<Stage>("typing");
   const [typed, setTyped] = useState("");
   const [visibleFindings, setVisibleFindings] = useState(0);
-
-  const handleAddClick = (e: React.MouseEvent) => {
-    if (user) {
-      window.open(CHROME_STORE_URL, "_blank", "noopener,noreferrer");
-    }
-  };
 
   useEffect(() => {
     if (prefersReduced) {
@@ -127,8 +121,8 @@ export default function Hero() {
           </motion.p>
 
           <motion.div variants={fadeUp} className="mt-9 flex flex-col gap-3 sm:flex-row sm:items-center">
-            <div className="relative inline-block w-full sm:w-auto">
-              {user && !isInstalled && (
+            {canInstall && <div className="relative inline-block w-full sm:w-auto">
+              {user && !isInstalled && !prefersReduced && (
                 <motion.div
                   initial={{ opacity: 0, y: -10 }}
                   animate={{ opacity: 1, y: [0, -6, 0] }}
@@ -165,16 +159,16 @@ export default function Hero() {
                 </div>
               ) : (
                 <a
-                  href={CHROME_STORE_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
+                  href={user ? CHROME_STORE_URL : "/auth/login?redirect=extension"}
+                  target={user ? "_blank" : undefined}
+                  rel={user ? "noopener noreferrer" : undefined}
                   className="focus-ring group inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-full bg-ink px-6 py-3.5 text-[15px] font-medium text-white shadow-soft transition-transform hover:scale-[1.02] active:scale-[0.98]"
                 >
                   <Chrome size={17} className="opacity-90" />
                   Add to {browserName}
                 </a>
               )}
-            </div>
+            </div>}
             <a
               href="#workflow"
               className="focus-ring inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-full border border-line px-6 py-3.5 text-[15px] font-medium text-ink transition-colors hover:bg-mist"
@@ -185,7 +179,7 @@ export default function Hero() {
           </motion.div>
 
           <motion.p variants={fadeUp} className="mt-6 text-[13px] text-ink-faint">
-            Free to install · No account required to try · Works in Gmail, LinkedIn, ChatGPT, Claude, Gemini
+            {canInstall ? "Free desktop extension for Gmail, LinkedIn, ChatGPT, Claude, and Gemini." : "Open ProPaar in desktop Chrome to install the extension."}
           </motion.p>
         </motion.div>
 

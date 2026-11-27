@@ -39,6 +39,15 @@ export class AnalysisService {
   ): Promise<AnalysisResult> {
     const startedAt = Date.now();
     let lastError: Error | null = null;
+    const retrievedDocs = await ragPipeline.retrievalService.retrieve({ prompt, platform, clarificationAnswers })
+      .catch((error: unknown) => {
+        console.warn('[RAG] Could not retrieve knowledge for analysis', {
+          platform,
+          error: error instanceof Error ? error.message : 'Unknown retrieval error',
+        });
+        return [];
+      });
+    const augmentedSystemPrompt = PromptAugmentor.augmentSystemPrompt(PROPAR_SYSTEM_PROMPT, retrievedDocs);
 
     for (let attempt = 1; attempt <= this.maxAttempts; attempt += 1) {
       try {
@@ -51,17 +60,6 @@ export class AnalysisService {
           clarificationAnswerCount: clarificationAnswers.length,
           historyCount: history.length,
         });
-
-        const retrievedDocs = await ragPipeline.retrievalService.retrieve({
-          prompt,
-          platform,
-          clarificationAnswers,
-        });
-
-        const augmentedSystemPrompt = PromptAugmentor.augmentSystemPrompt(
-          PROPAR_SYSTEM_PROMPT,
-          retrievedDocs
-        );
 
         const completion = await this.provider.complete({
           messages: [
@@ -441,6 +439,17 @@ export class AnalysisService {
         '- Avoid generic decorative personas like "<role>You are an expert AI assistant and strategic thinking partner</role>". Specify a domain-specific role only when it adds concrete value (e.g., "<role>Senior B2B SaaS Copywriter</role>").',
         '- Order tags logically: put <task> and <instructions> before large <context> or <input> blocks.',
         'For whatChanged, include explicit Claude engineering updates such as "Converted prompt to XML-structured Claude format", "Streamlined XML tags for clarity", "Separated context from task instructions", or "Replaced generic placeholders with specific constraints".',
+      ].join('\n');
+    }
+
+    if (platform === 'gemini') {
+      return [
+        'Platform adapter: Gemini.',
+        'Use the ProPar Thinking Framework and required JSON shape. Analyze the goal and improve the draft for Gemini.',
+        'Put the primary task, constraints, and requested deliverable up front. Use clear headings or delimiters for complex instructions.',
+        'For long user-supplied context, clearly label the material and end the prompt with the specific question it should answer.',
+        'When the draft mentions an image, video, document, or other attachment, name the referenced input and specify what to inspect. Never assume an attachment is available if the user did not mention one.',
+        'The improvedPrompt field must be a ready-to-use Gemini prompt tailored to the user’s task. Include examples or a structured output contract when they make the result more reliable.',
       ].join('\n');
     }
 

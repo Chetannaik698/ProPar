@@ -106,7 +106,7 @@ export function ProPaarExtension() {
   }, []);
 
   useEffect(() => {
-    const hostEl = document.getElementById('propar-extension-root');
+    const hostEl = document.getElementById('propaar-extension-root');
     if (hostEl) {
       hostEl.setAttribute('data-theme', isDark ? 'dark' : 'light');
     }
@@ -184,7 +184,7 @@ export function ProPaarExtension() {
       )}
       <ProPaarPopup
         isOpen={isPopupOpen}
-        isDark={!isDark}
+        isDark={isDark}
         onClose={handleClosePopup}
         position={popupPosition}
         platform={platform}

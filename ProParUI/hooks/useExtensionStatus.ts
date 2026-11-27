@@ -1,99 +1,69 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { getBrowserName } from "@/lib/browserDetection";
-
+import { canInstallExtension, getBrowserName } from "@/lib/browserDetection";
 import { EXTENSION_ID } from "@/lib/constants";
 
+type Runtime = {
+  lastError?: unknown;
+  sendMessage?: (id: string, message: { type: string }, callback: (response?: { installed?: boolean }) => void) => void;
+};
+
 export function useExtensionStatus() {
-  const [browserName, setBrowserName] = useState<string>("Chrome");
-  const [isInstalled, setIsInstalled] = useState<boolean>(false);
-  const [checking, setChecking] = useState<boolean>(true);
+  const [browserName, setBrowserName] = useState("Chrome");
+  const [canInstall, setCanInstall] = useState(true);
+  const [isInstalled, setIsInstalled] = useState(false);
 
   useEffect(() => {
-    const detectedBrowser = getBrowserName();
-    setBrowserName(detectedBrowser);
+    setBrowserName(getBrowserName());
+    const supported = canInstallExtension();
+    setCanInstall(supported);
+    if (!supported) return;
 
-    let isMounted = true;
+    let timeout: number | undefined;
+    let checkId = 0;
 
-    // Listen for postMessage from content script
+    const finish = (installed: boolean) => {
+      window.clearTimeout(timeout);
+      timeout = undefined;
+      setIsInstalled(installed);
+    };
+
     const handleMessage = (event: MessageEvent) => {
-      if (event.data?.type === "PROPAR_EXTENSION_INSTALLED") {
-        if (isMounted) {
-          setIsInstalled(true);
-          setChecking(false);
-          if (typeof window !== "undefined") {
-            localStorage.setItem("propar_added_to_chrome", "true");
-          }
-        }
+      if (event.source === window && event.data?.type === "PROPAR_EXTENSION_INSTALLED") finish(true);
+    };
+
+    const checkExtension = () => {
+      window.clearTimeout(timeout);
+      const id = ++checkId;
+      timeout = window.setTimeout(() => finish(false), 1000);
+
+      const runtime = (window as Window & { chrome?: { runtime?: Runtime } }).chrome?.runtime;
+      try {
+        runtime?.sendMessage?.(EXTENSION_ID, { type: "PROPAR_PING" }, (response) => {
+          if (!runtime.lastError && id === checkId && response?.installed) finish(true);
+        });
+      } catch {
+        // The content script can respond even when external messaging is unavailable.
       }
+      window.postMessage({ type: "PROPAR_EXTENSION_PING" }, window.location.origin);
     };
 
     window.addEventListener("message", handleMessage);
-
-    // Ping check function
-    const checkExtension = () => {
-      let detectedViaRuntime = false;
-
-      // Method 1: Check via chrome.runtime.sendMessage if extension ID exists
-      if (
-        EXTENSION_ID &&
-        typeof window !== "undefined" &&
-        (window as any).chrome &&
-        (window as any).chrome.runtime &&
-        (window as any).chrome.runtime.sendMessage
-      ) {
-        try {
-          (window as any).chrome.runtime.sendMessage(
-            EXTENSION_ID,
-            { type: "PROPAR_PING" },
-            (response: any) => {
-              const lastErr = (window as any).chrome?.runtime?.lastError;
-              if (!lastErr && response && response.installed) {
-                detectedViaRuntime = true;
-                if (isMounted) {
-                  setIsInstalled(true);
-                  setChecking(false);
-                  localStorage.setItem("propar_added_to_chrome", "true");
-                }
-              } else {
-                if (isMounted && !detectedViaRuntime) {
-                  // Ping failed (e.g. extension was removed by user)
-                  setIsInstalled(false);
-                  setChecking(false);
-                  localStorage.removeItem("propar_added_to_chrome");
-                }
-              }
-            }
-          );
-        } catch {
-          // Fallback to postMessage
-        }
-      }
-
-      // Method 2: PostMessage ping to content script
-      window.postMessage({ type: "PROPAR_EXTENSION_PING" }, "*");
-    };
-
-    // Initial check
+    window.addEventListener("focus", checkExtension);
+    document.addEventListener("visibilitychange", checkExtension);
     checkExtension();
-
-    // Check periodically every 3 seconds to catch live install/uninstall
-    const interval = setInterval(checkExtension, 3000);
-
-    // Also check on window focus when user returns from Chrome Web Store tab
-    const handleFocus = () => checkExtension();
-    window.addEventListener("focus", handleFocus);
-    window.addEventListener("visibilitychange", handleFocus);
+    const interval = window.setInterval(checkExtension, 3000);
 
     return () => {
-      isMounted = false;
+      checkId++;
+      window.clearTimeout(timeout);
+      window.clearInterval(interval);
       window.removeEventListener("message", handleMessage);
-      window.removeEventListener("focus", handleFocus);
-      window.removeEventListener("visibilitychange", handleFocus);
-      clearInterval(interval);
+      window.removeEventListener("focus", checkExtension);
+      document.removeEventListener("visibilitychange", checkExtension);
     };
   }, []);
 
-  return { isInstalled, browserName, checking };
+  return { isInstalled, browserName, canInstall };
 }

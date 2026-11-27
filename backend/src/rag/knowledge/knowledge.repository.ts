@@ -1,5 +1,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { join, relative, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { ANALYSIS_PLATFORMS } from '../../types/analysis.types.js';
 import type { VectorDocument } from '../types/rag.types.js';
 
 export interface RawKnowledgeItem {
@@ -16,22 +18,9 @@ export class KnowledgeRepository {
   private readonly knowledgeDir: string;
 
   constructor(customPath?: string) {
-    if (customPath) {
-      this.knowledgeDir = resolve(customPath);
-    } else {
-      // Default to root knowledge/ or backend/knowledge/
-      const cwd = process.cwd();
-      const relativeBackend = join(cwd, 'knowledge');
-      const relativeRoot = join(cwd, '..', 'knowledge');
-
-      if (existsSync(relativeBackend)) {
-        this.knowledgeDir = relativeBackend;
-      } else if (existsSync(relativeRoot)) {
-        this.knowledgeDir = relativeRoot;
-      } else {
-        this.knowledgeDir = relativeBackend;
-      }
-    }
+    this.knowledgeDir = customPath
+      ? resolve(customPath)
+      : fileURLToPath(new URL('../../../knowledge/', import.meta.url));
   }
 
   public loadAllDocuments(): VectorDocument[] {
@@ -41,7 +30,7 @@ export class KnowledgeRepository {
     }
 
     const items = this.scanDirectory(this.knowledgeDir);
-    return items.map((item) => ({
+    return items.filter((item) => item.content.trim()).map((item) => ({
       id: item.id,
       content: item.content,
       metadata: {
@@ -56,7 +45,7 @@ export class KnowledgeRepository {
 
   private scanDirectory(dirPath: string): RawKnowledgeItem[] {
     const results: RawKnowledgeItem[] = [];
-    const entries = readdirSync(dirPath);
+    const entries = readdirSync(dirPath).sort();
 
     for (const entry of entries) {
       const fullPath = join(dirPath, entry);
@@ -77,32 +66,33 @@ export class KnowledgeRepository {
 
   private parseFile(filePath: string): RawKnowledgeItem | null {
     try {
-      const text = readFileSync(filePath, 'utf-8');
+      const text = readFileSync(filePath, 'utf-8').replace(/^\uFEFF/, '');
+      const source = relative(this.knowledgeDir, filePath).replace(/\\/g, '/');
+      const folder = source.split('/')[0]?.toLowerCase();
+      const platformFromPath = ANALYSIS_PLATFORMS.find((platform) => platform === folder) ?? 'general';
       if (filePath.endsWith('.json')) {
         const json = JSON.parse(text) as Record<string, unknown>;
         return {
-          id: String(json['id'] ?? filePath),
+          id: String(json['id'] ?? source),
           title: String(json['title'] ?? 'Untitled Knowledge'),
-          platform: String(json['platform'] ?? 'general'),
+          platform: String(json['platform'] ?? platformFromPath).trim().toLowerCase(),
           category: String(json['category'] ?? 'general'),
           tags: Array.isArray(json['tags']) ? (json['tags'] as unknown[]).map(String) : [],
           content: String(json['content'] ?? text),
-          filePath,
+          filePath: source,
         };
       }
 
       // Parse Markdown Frontmatter
       const { metadata, content } = this.parseMarkdownFrontmatter(text);
-      const platformFromPath = this.inferPlatformFromPath(filePath);
-
       return {
-        id: filePath,
+        id: source,
         title: String(metadata['title'] ?? 'Untitled Knowledge'),
-        platform: String(metadata['platform'] ?? platformFromPath),
+        platform: String(metadata['platform'] ?? platformFromPath).trim().toLowerCase(),
         category: String(metadata['category'] ?? 'general'),
         tags: Array.isArray(metadata['tags']) ? (metadata['tags'] as unknown[]).map(String) : [],
         content: content.trim(),
-        filePath,
+        filePath: source,
       };
     } catch (err) {
       console.error(`[KnowledgeRepository] Error parsing knowledge file ${filePath}:`, err);
@@ -147,15 +137,5 @@ export class KnowledgeRepository {
     }
 
     return { metadata, content };
-  }
-
-  private inferPlatformFromPath(filePath: string): string {
-    const normalized = filePath.replace(/\\/g, '/').toLowerCase();
-    if (normalized.includes('/chatgpt/')) return 'chatgpt';
-    if (normalized.includes('/gemini/')) return 'gemini';
-    if (normalized.includes('/claude/')) return 'claude';
-    if (normalized.includes('/gmail/')) return 'gmail';
-    if (normalized.includes('/linkedin/')) return 'linkedin';
-    return 'general';
   }
 }

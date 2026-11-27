@@ -10,6 +10,7 @@ import { CheckCircle2, XCircle, Loader2 } from "lucide-react";
 import { verifyMagicToken, verifyEmailToken, setToken } from "@/lib/auth";
 import { useAuth } from "@/components/AuthContext";
 import Logo from "@/components/Logo";
+import { redirectAfterAuth } from "@/lib/authRedirect";
 
 type CallbackStatus = "loading" | "success" | "error";
 
@@ -30,6 +31,10 @@ function CallbackContent() {
       return;
     }
 
+    const handlePostAuthRedirect = () => {
+      redirectAfterAuth(searchParams.get("redirect"), (path) => router.replace(path));
+    };
+
     const verifyAndLogin = async () => {
       try {
         if (type === "email") {
@@ -39,9 +44,9 @@ function CallbackContent() {
           login(response.user);
           setStatus("success");
 
-          // Redirect to home after a brief success message
+          // Redirect after a brief success message
           setTimeout(() => {
-            router.replace("/");
+            handlePostAuthRedirect();
           }, 1500);
         } else if (type === "verify") {
           // Email Verification flow
@@ -50,9 +55,9 @@ function CallbackContent() {
           login(response.user);
           setStatus("success");
 
-          // Redirect to home after a brief success message
+          // Redirect after a brief success message
           setTimeout(() => {
-            router.replace("/");
+            handlePostAuthRedirect();
           }, 1500);
         } else {
           // Unknown type

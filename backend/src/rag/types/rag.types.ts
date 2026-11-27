@@ -7,6 +7,7 @@ export interface VectorDocument {
     category?: string;
     tags?: string[];
     source?: string;
+    section?: string;
     [key: string]: unknown;
   };
   embedding?: number[];

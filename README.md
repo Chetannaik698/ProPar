@@ -55,4 +55,8 @@ npm run build
 Load the unpacked extension in Chrome:
 1. Open `chrome://extensions`.
 2. Enable **Developer mode**.
-3. Click **Load unpacked** and select `extension/dist` (or use `ProPaar-Extension.zip`).
+3. Click **Load unpacked** and select `extension/dist` from the build you just ran.
+
+To review drafts with a local backend on port 5000, run `npm run build:local` in `extension` and load `extension/dist-local` instead. Set `VITE_API_URL` to the full analysis endpoint if your backend uses a different URL.
+
+ProPaar reviews drafts on ChatGPT, Claude, Gemini, Gmail, and LinkedIn. Run `pnpm --dir extension test` for the browser composer fixtures and `pnpm --dir backend test` for platform routing, knowledge retrieval, and the analysis API with a fixture provider.

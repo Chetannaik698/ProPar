@@ -26,6 +26,8 @@ const DEFAULT_ALLOWED_ORIGINS = [
   'https://gemini.googleusercontent.com',
   'https://claude.ai',
   'https://mail.google.com',
+  'https://www.linkedin.com',
+  'https://linkedin.com',
 ];
 
 const EXTENSION_ORIGIN_PATTERN = /^chrome-extension:\/\/[a-z]{32}$/;

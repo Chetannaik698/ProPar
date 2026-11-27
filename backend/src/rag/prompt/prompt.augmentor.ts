@@ -21,7 +21,8 @@ export class PromptAugmentor {
     return documents
       .map((doc, index) => {
         const title = doc.metadata.title ? `[${doc.metadata.title}]` : `[Knowledge Source ${index + 1}]`;
-        return `${title}\n${doc.content.trim()}`;
+        const section = doc.metadata.section ? `\n${doc.metadata.section}` : '';
+        return `${title}${section}\n${doc.content.trim()}`;
       })
       .join('\n\n');
   }

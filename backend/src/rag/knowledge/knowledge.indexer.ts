@@ -1,9 +1,11 @@
 import type { EmbeddingService } from '../embeddings/embedding.service.js';
 import type { KnowledgeRepository } from './knowledge.repository.js';
+import { splitKnowledgeDocument } from './knowledge-chunks.js';
 import type { VectorStore } from '../types/rag.types.js';
 
 export class KnowledgeIndexer {
   private isIndexed = false;
+  private indexing?: Promise<number>;
 
   constructor(
     private readonly repository: KnowledgeRepository,
@@ -12,29 +14,38 @@ export class KnowledgeIndexer {
   ) {}
 
   public async indexKnowledge(force = false): Promise<number> {
+    if (this.indexing) return this.indexing;
     if (this.isIndexed && !force) {
       return 0;
     }
 
+    const indexing = this.buildIndex(force);
+    this.indexing = indexing;
+    try {
+      return await indexing;
+    } finally {
+      delete this.indexing;
+    }
+  }
+
+  private async buildIndex(force: boolean): Promise<number> {
     console.info('[KnowledgeIndexer] Indexing knowledge repository documents...');
-    const documents = this.repository.loadAllDocuments();
-    if (documents.length === 0) {
-      console.info('[KnowledgeIndexer] No knowledge documents found to index.');
-      this.isIndexed = true;
-      return 0;
-    }
+    const documents = this.repository.loadAllDocuments().flatMap(splitKnowledgeDocument);
+    const embeddedDocs = await Promise.all(documents.map(async (doc) => ({
+      ...doc,
+      embedding: await this.embeddingService.embedText([
+        doc.metadata.title,
+        doc.metadata.section,
+        doc.metadata.category,
+        doc.content,
+      ].join('\n')),
+    })));
 
-    const embeddedDocs = [];
-    for (const doc of documents) {
-      const textToEmbed = `${doc.metadata.title || ''} ${doc.metadata.category || ''} ${doc.content}`;
-      const embedding = await this.embeddingService.embedText(textToEmbed);
-      embeddedDocs.push({
-        ...doc,
-        embedding,
-      });
+    if (force) {
+      this.isIndexed = false;
+      await this.vectorStore.clear();
     }
-
-    await this.vectorStore.addDocuments(embeddedDocs);
+    if (embeddedDocs.length > 0) await this.vectorStore.addDocuments(embeddedDocs);
     this.isIndexed = true;
 
     console.info(`[KnowledgeIndexer] Successfully indexed ${embeddedDocs.length} knowledge documents into ${this.vectorStore.name}.`);

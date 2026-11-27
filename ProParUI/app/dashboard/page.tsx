@@ -22,7 +22,7 @@ import {
 
 export default function DashboardPage() {
   const { user } = useAuth();
-  const { isInstalled, browserName } = useExtensionStatus();
+  const { isInstalled, browserName, canInstall } = useExtensionStatus();
   const [quota, setQuota] = useState<DailyQuotaStatus>({
     used: 3,
     total: 15,
@@ -146,7 +146,11 @@ export default function DashboardPage() {
           <h2 className="text-[16px] font-semibold text-[#0B0D12] mb-4">
             {browserName} Extension Status
           </h2>
-          {isInstalled ? (
+          {!canInstall ? (
+            <p className="rounded-xl bg-blue-50 p-5 text-[14px] text-[#0B0D12]">
+              Open ProPaar in desktop Chrome to install the extension.
+            </p>
+          ) : isInstalled ? (
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-xl bg-green-50/70 border border-green-200/80 p-5">
               <div className="flex items-start sm:items-center gap-3.5">
                 <div className="rounded-full bg-green-100 p-2.5 text-green-600 shrink-0">
@@ -160,7 +164,7 @@ export default function DashboardPage() {
                     </span>
                   </p>
                   <p className="text-[13px] text-green-800 mt-0.5">
-                    Scanning your writing inside ChatGPT, Claude, Gemini, & Gmail on {browserName}.
+                    Ready to review drafts in ChatGPT, Claude, Gemini, Gmail, and LinkedIn on {browserName}.
                   </p>
                 </div>
               </div>

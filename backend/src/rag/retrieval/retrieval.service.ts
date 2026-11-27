@@ -1,13 +1,6 @@
 import type { EmbeddingService } from '../embeddings/embedding.service.js';
 import type { KnowledgeIndexer } from '../knowledge/knowledge.indexer.js';
-import type { RetrievalOptions, VectorDocument, VectorSearchResult, VectorStore } from '../types/rag.types.js';
-
-const PLATFORM_KEYS = new Set(['chatgpt', 'claude', 'gemini', 'gmail', 'linkedin']);
-
-interface RankedResult {
-  document: VectorDocument;
-  score: number;
-}
+import type { RetrievalOptions, VectorDocument, VectorStore } from '../types/rag.types.js';
 
 export class RetrievalService {
   constructor(
@@ -17,53 +10,41 @@ export class RetrievalService {
   ) {}
 
   public async retrieve(options: RetrievalOptions): Promise<VectorDocument[]> {
-    const { prompt, platform, intent, topK = 3, clarificationAnswers } = options;
-    const platformKey = platform.toLowerCase();
+    const { prompt, platform, intent, topK = 3, minScore, clarificationAnswers } = options;
+    if (!Number.isInteger(topK) || topK <= 0) return [];
+    const platformKey = platform.trim().toLowerCase();
 
     // Ensure knowledge is indexed
     await this.indexer.indexKnowledge();
 
-    // Construct augmented search query text combining prompt, intent, platform, and clarification answers
-    const searchContextParts = [`Platform: ${platform}`];
-    if (intent) {
-      searchContextParts.push(`Intent: ${intent}`);
-    }
-    searchContextParts.push(`User Prompt: ${prompt}`);
+    const searchQuery = [prompt, intent, ...(clarificationAnswers ?? []).map(({ answer }) => answer)]
+      .filter(Boolean)
+      .join('\n');
+    const queryEmbedding = await this.embeddingService.embedQuery(searchQuery);
+    const [platformResults, generalResults] = await Promise.all([
+      platformKey === 'general'
+        ? []
+        : this.vectorStore.search(queryEmbedding, topK * 3, { platform: platformKey }),
+      this.vectorStore.search(queryEmbedding, topK * 3, { platform: 'general' }),
+    ]);
 
-    if (clarificationAnswers && clarificationAnswers.length > 0) {
-      const answersText = clarificationAnswers.map((a) => a.answer).join(' ');
-      searchContextParts.push(`Clarification Context: ${answersText}`);
-    }
-
-    const searchQuery = searchContextParts.join('\n');
-    const queryEmbedding = await this.embeddingService.embedText(searchQuery);
-
-    // Search for documents specific to active platform, general documents, and top global matches
-    const platformResults = await this.vectorStore.search(queryEmbedding, topK, { platform: platformKey });
-    const generalResults = await this.vectorStore.search(queryEmbedding, topK, { platform: 'general' });
-    const globalResults = await this.vectorStore.search(queryEmbedding, topK * 3);
-
-    // Combine and sort by weighted similarity. Platform and general docs get priority so
-    // provider-specific knowledge from another platform does not hijack the prompt contract.
-    const combinedResults = [
-      ...this.weightResults(platformResults, 0.25),
-      ...this.weightResults(generalResults, 0.15),
-      ...this.weightResults(
-        globalResults.filter((result) => this.isCompatibleDocument(result.document, platformKey)),
-        0
-      ),
-    ];
-    combinedResults.sort((a, b) => b.score - a.score);
-
-    // Deduplicate by document id
+    const eligible = [...platformResults, ...generalResults]
+      .filter(({ score }) => minScore === undefined || score >= minScore)
+      .sort((a, b) => b.score - a.score);
+    const platformMatch = eligible.find(({ document }) => document.metadata.platform === platformKey);
+    const ranked = platformMatch ? [platformMatch, ...eligible] : eligible;
     const seenIds = new Set<string>();
+    const sourceCounts = new Map<string, number>();
     const uniqueDocs: VectorDocument[] = [];
 
-    for (const result of combinedResults) {
-      if (!seenIds.has(result.document.id)) {
-        seenIds.add(result.document.id);
-        uniqueDocs.push(result.document);
-      }
+    for (const { document } of ranked) {
+      const source = document.metadata.source ?? document.id;
+      const sourceCount = sourceCounts.get(source) ?? 0;
+      if (seenIds.has(document.id) || sourceCount >= 2) continue;
+
+      seenIds.add(document.id);
+      sourceCounts.set(source, sourceCount + 1);
+      uniqueDocs.push(document);
       if (uniqueDocs.length >= topK) break;
     }
 
@@ -75,17 +56,5 @@ export class RetrievalService {
     });
 
     return uniqueDocs;
-  }
-
-  private weightResults(results: VectorSearchResult[], scoreBonus: number): RankedResult[] {
-    return results.map((result) => ({
-      document: result.document,
-      score: result.score + scoreBonus,
-    }));
-  }
-
-  private isCompatibleDocument(document: VectorDocument, platformKey: string): boolean {
-    const docPlatform = String(document.metadata.platform ?? 'general').toLowerCase();
-    return docPlatform === platformKey || docPlatform === 'general' || !PLATFORM_KEYS.has(docPlatform);
   }
 }

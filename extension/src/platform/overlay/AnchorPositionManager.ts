@@ -152,8 +152,6 @@ export class AnchorPositionManager {
       return;
     }
 
-    const adapter = getActivePlatformAdapter();
-
     if (!this.hostElement) {
       console.debug('[ProPaar][Anchor] Creating hostElement element');
       this.hostElement = document.createElement('div');

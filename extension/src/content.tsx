@@ -1,16 +1,21 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { ProPaarExtension } from './app/ProPaarExtension';
+import { platformDetector } from './platform/adapters/registry';
 import styles from './styles/index.css?inline';
 
 function mount(): void {
   // Announce extension presence to host webpage (ProParUI)
-  window.postMessage({ type: 'PROPAR_EXTENSION_INSTALLED', version: '0.1.0' }, '*');
+  const announce = () => window.postMessage({ type: 'PROPAR_EXTENSION_INSTALLED', version: '0.1.0' }, window.location.origin);
+  announce();
   window.addEventListener('message', (event) => {
-    if (event.data?.type === 'PROPAR_EXTENSION_PING') {
-      window.postMessage({ type: 'PROPAR_EXTENSION_INSTALLED', version: '0.1.0' }, '*');
+    const data: unknown = event.data;
+    if (event.source === window && typeof data === 'object' && data !== null && 'type' in data && data.type === 'PROPAR_EXTENSION_PING') {
+      announce();
     }
   });
+
+  if (!platformDetector.detect()) return;
 
   if (document.getElementById('propaar-extension-root')) {
     console.debug('[ProPaar] Content script already mounted');
