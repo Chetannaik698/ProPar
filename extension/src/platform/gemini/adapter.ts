@@ -2,16 +2,16 @@ import type { ActivePlatformAdapter } from '../adapters/types';
 import { isVisibleElement, readElementText, replaceElementText, uniqueVisibleElements } from '../adapters/dom';
 
 const GEMINI_COMPOSER_SELECTORS = [
-  'rich-textarea[contenteditable="true"], rich-textarea [contenteditable="true"]',
-  'rich-textarea textarea',
+  'rich-textarea [contenteditable="true"]',
+  'rich-textarea [contenteditable]',
+  'rich-textarea [role="textbox"]',
   '[contenteditable="true"][aria-label*="prompt" i]',
   '[contenteditable="true"][aria-label*="message" i]',
-  '.ql-editor[contenteditable="true"]',
   '[contenteditable="true"][role="textbox"]',
+  '.ql-editor[contenteditable="true"]',
+  '.ql-editor[contenteditable]',
   'textarea[aria-label*="prompt" i]',
   'textarea[placeholder*="prompt" i]',
-  'textarea[aria-label*="Gemini" i]',
-  'textarea[placeholder*="Gemini" i]',
 ] as const;
 
 const SEND_BUTTON_SELECTORS = [
@@ -36,7 +36,10 @@ function isEditableComposer(element: HTMLElement): boolean {
   const contentEditable = element.getAttribute('contenteditable');
   const editable =
     element instanceof HTMLTextAreaElement ||
-    element.isContentEditable || contentEditable === 'true';
+    element instanceof HTMLInputElement ||
+    element.isContentEditable ||
+    (contentEditable !== null && contentEditable !== 'false') ||
+    element.getAttribute('role') === 'textbox';
 
   return editable && isVisibleElement(element);
 }
@@ -47,9 +50,7 @@ function queryComposerCandidates(): HTMLElement[] {
     Array.from(document.querySelectorAll<HTMLElement>(selector)),
   );
 
-  const candidates = uniqueVisibleElements(matches).filter(isEditableComposer);
-  const focused = candidates.find((candidate) => candidate.contains(activeElement));
-  return focused ? [focused, ...candidates.filter((candidate) => candidate !== focused)] : candidates;
+  return uniqueVisibleElements(activeElement ? [activeElement, ...matches] : matches).filter(isEditableComposer);
 }
 
 function collectButtons(scope: ParentNode, selectors: readonly string[]): HTMLElement[] {
@@ -76,8 +77,7 @@ function findComposerScope(composer: HTMLElement | null): HTMLElement | null {
     const hasActionButton =
       collectButtons(current, SEND_BUTTON_SELECTORS).length > 0 ||
       collectButtons(current, MICROPHONE_BUTTON_SELECTORS).length > 0;
-    if (hasActionButton && current !== document.body) return current;
-    if (current === document.body) break;
+    if (hasActionButton) return current;
     current = current.parentElement;
   }
 
@@ -87,13 +87,17 @@ function findComposerScope(composer: HTMLElement | null): HTMLElement | null {
 function findActionButton(composer: HTMLElement | null, selectors: readonly string[]): HTMLElement | null {
   const scope = findComposerScope(composer);
   const scopedMatches = scope ? collectButtons(scope, selectors) : [];
-  return pickBottomRightButton(scopedMatches);
+  const documentMatches = scopedMatches.length > 0 ? [] : collectButtons(document.body, selectors);
+
+  return pickBottomRightButton([...scopedMatches, ...documentMatches]);
 }
 
 function findMicrophoneButton(composer: HTMLElement | null): HTMLElement | null {
   const scope = findComposerScope(composer);
   const scopedMatches = scope ? collectButtons(scope, MICROPHONE_BUTTON_SELECTORS) : [];
-  const buttons = scopedMatches.filter(isVisibleElement);
+  const documentMatches = scopedMatches.length > 0 ? [] : collectButtons(document.body, MICROPHONE_BUTTON_SELECTORS);
+
+  const buttons = [...scopedMatches, ...documentMatches].filter(isVisibleElement);
   if (buttons.length === 0) return null;
 
   // Sort by left coordinate ascending to pick the leftmost microphone icon

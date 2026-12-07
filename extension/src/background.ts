@@ -12,12 +12,11 @@ interface AnalyzeRequestMessage {
   platform: BackendPlatformId;
   clarificationAnswers?: ClarificationAnswer[];
   history?: HistoryItem[];
-  mode?: 'context';
 }
 
 interface AnalyzeSuccessMessage {
   ok: true;
-  data: AnalysisResponse | { questions: string[] };
+  data: AnalysisResponse;
 }
 
 interface AnalyzeFailureMessage {
@@ -45,11 +44,8 @@ function isAnalyzeRequestMessage(message: unknown): message is AnalyzeRequestMes
   );
 }
 
-function hasAnalysisPayload(value: unknown, mode?: 'context'): value is AnalyzeSuccessMessage['data'] {
-  if (!isRecord(value)) return false;
-  return mode === 'context'
-    ? Array.isArray(value.questions) && value.questions.every((question) => typeof question === 'string')
-    : 'analysis' in value;
+function hasAnalysisPayload(value: unknown): value is AnalysisResponse {
+  return typeof value === 'object' && value !== null && 'analysis' in value;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -116,11 +112,10 @@ chrome.runtime.onMessage.addListener((message: unknown, _sender, sendResponse: (
   });
 
   const performFetch = async () => {
-    const endpoint = message.mode === 'context' ? new URL('context', API_URL) : API_URL;
     let response: Response | null = null;
     for (let attempt = 0; attempt < 3; attempt += 1) {
       try {
-        response = await fetch(endpoint, {
+        response = await fetch(API_URL, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: requestBody,
@@ -164,7 +159,7 @@ chrome.runtime.onMessage.addListener((message: unknown, _sender, sendResponse: (
       return;
     }
 
-    if (!hasAnalysisPayload(json, message.mode)) {
+    if (!hasAnalysisPayload(json)) {
       console.error('[ProPaar] Backend response missing analysis payload', json);
       sendResponse({ ok: false, code: 'invalid', error: 'Unexpected server response.' });
       return;
@@ -190,17 +185,16 @@ chrome.runtime.onMessage.addListener((message: unknown, _sender, sendResponse: (
   return true;
 });
 
-function toggleContextPanel(tabId: number | undefined): void {
-  if (tabId === undefined) return;
-  void chrome.tabs.sendMessage(tabId, { type: 'PROPAR_TOGGLE_POPUP' }).catch(() => {
-    // The current tab may not have a supported composer.
-  });
-}
-
-chrome.action.onClicked.addListener((tab) => toggleContextPanel(tab.id));
 chrome.commands?.onCommand?.addListener((command) => {
   if (command === 'analyze_prompt') {
-    chrome.tabs.query({ active: true, currentWindow: true }, ([tab]) => toggleContextPanel(tab?.id));
+    chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+      const activeTabId = tabs[0]?.id;
+      if (activeTabId) {
+        chrome.tabs.sendMessage(activeTabId, { type: 'PROPAR_TOGGLE_POPUP' }).catch(() => {
+          // Tab may not have content script loaded
+        });
+      }
+    });
   }
 });
 

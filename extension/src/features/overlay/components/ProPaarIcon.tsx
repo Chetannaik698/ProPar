@@ -2,25 +2,27 @@ import { motion, useReducedMotion } from 'framer-motion';
 import { ProPaarMark } from '../../prompt-analysis/components/ProPaarMark';
 
 interface ProPaarIconProps {
-  isOpen: boolean;
+  isVisible: boolean;
   isDark?: boolean;
   onClick: () => void;
+  position: { top: number; left: number } | null;
 }
 
-export function ProPaarIcon({ isOpen, isDark = false, onClick }: ProPaarIconProps) {
+export function ProPaarIcon({ isVisible, isDark = false, onClick, position }: ProPaarIconProps) {
   const reduceMotion = useReducedMotion();
+
+  if (!position || !isVisible) return null;
 
   return (
     <motion.button
       animate={{
-        opacity: 1,
+        opacity: isVisible ? 1 : 0,
         scale: reduceMotion ? 1 : 0.98,
       }}
       aria-controls="propaar-popup"
-      aria-expanded={isOpen}
+      aria-expanded={isVisible}
       aria-haspopup="dialog"
-      aria-label="Add context with ProPaar"
-      title="Add context with ProPaar"
+      aria-label="Analyze prompt with ProPaar"
       className="propaar-icon"
       initial={{ opacity: 0, scale: 0.98 }}
       exit={{ opacity: 0, scale: 0.98 }}

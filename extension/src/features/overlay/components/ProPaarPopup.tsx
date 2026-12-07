@@ -1,27 +1,26 @@
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { useRef, useEffect } from 'react';
-import { ContextPanel } from '../../context/ContextPanel';
+import { AnalysisCard } from '../../prompt-analysis/components/AnalysisCard';
 import type { ActivePlatformAdapter } from '../../../platform/adapters/types';
 import type { PopupPosition } from '../../../platform/overlay/OverlayManager';
 
 interface ProPaarPopupProps {
   isDark?: boolean;
   isOpen: boolean;
-  composer: HTMLElement;
   onClose: () => void;
   position: PopupPosition | null;
+  autoAnalyze?: boolean;
   onMeasure?: (height: number) => void;
   platform: ActivePlatformAdapter;
 }
 
-export function ProPaarPopup({ isDark = false, isOpen, composer, onClose, position, onMeasure, platform }: ProPaarPopupProps) {
+export function ProPaarPopup({ isDark = false, isOpen, onClose, position, autoAnalyze = false, onMeasure, platform }: ProPaarPopupProps) {
   const reduceMotion = useReducedMotion();
   const elRef = useRef<HTMLDivElement | null>(null);
   const lastMeasuredHeightRef = useRef(0);
-  const hasPosition = position !== null;
 
   useEffect(() => {
-    if (!isOpen || !hasPosition) {
+    if (!isOpen) {
       lastMeasuredHeightRef.current = 0;
       return;
     }
@@ -60,7 +59,7 @@ export function ProPaarPopup({ isDark = false, isOpen, composer, onClose, positi
       resizeObserver.disconnect();
       window.removeEventListener('resize', scheduleMeasure);
     };
-  }, [hasPosition, isOpen, onMeasure]);
+  }, [isOpen, onMeasure]);
 
   if (!position) return null;
 
@@ -74,7 +73,7 @@ export function ProPaarPopup({ isDark = false, isOpen, composer, onClose, positi
             scale: reduceMotion ? 1 : 1,
             y: reduceMotion ? 0 : 0,
           }}
-          id="propaar-popup"
+          aria-modal="false"
           className="propaar-popup"
           data-theme={isDark ? 'dark' : 'light'}
           exit={{
@@ -101,8 +100,8 @@ export function ProPaarPopup({ isDark = false, isOpen, composer, onClose, positi
             ease: [0.2, 0, 0, 1],
           }}
         >
-          <ContextPanel
-            composer={composer}
+          <AnalysisCard
+            autoAnalyze={autoAnalyze}
             isDark={isDark}
             onClose={onClose}
             platform={platform}

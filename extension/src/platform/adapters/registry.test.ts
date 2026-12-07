@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import manifest from '../../../public/manifest.json';
 import { activePlatformAdapters, platformDetector } from './registry';
-import { appendComposerContext } from './dom';
 
 const cases = [
   ['chatgpt', 'chatgpt.com', '<div id="prompt-textarea" contenteditable="true">Draft text</div>'],
@@ -27,7 +26,7 @@ describe('extension platform routing', () => {
   it.each(cases)('loads %s and reads and replaces its draft', (id, hostname, markup) => {
     const matchesHost = (pattern: string) => {
       const host = pattern.split('/')[2];
-      return host === hostname || (host.startsWith('*.') && (hostname === host.slice(2) || hostname.endsWith(host.slice(1))));
+      return host === hostname || (host.startsWith('*.') && hostname.endsWith(host.slice(1)));
     };
     expect(manifest.content_scripts.some(({ matches }) => matches.some(matchesHost))).toBe(true);
     expect(manifest.web_accessible_resources.some(({ matches }) => matches.some(matchesHost))).toBe(true);
@@ -39,19 +38,5 @@ describe('extension platform routing', () => {
     expect(adapter?.readComposer()).toBe('Draft text');
     expect(adapter?.replaceComposer('Improved text')).toBe(true);
     expect(document.querySelector('[contenteditable]')?.textContent).toBe('Improved text');
-  });
-
-  it.each(cases)('appends context to %s without rewriting rich text', (_id, hostname, markup) => {
-    document.body.innerHTML = markup;
-    const [editor] = platformDetector.detect({ hostname } as Location)!.getComposerCandidates();
-    editor.innerHTML = '<strong>Existing draft</strong>';
-    const original = editor.firstElementChild;
-    const onInput = vi.fn();
-    editor.addEventListener('input', onInput);
-
-    expect(appendComposerContext(editor, 'Extra background\nA constraint')).toBe(true);
-    expect(editor.firstElementChild).toBe(original);
-    expect(editor.innerHTML).toBe('<strong>Existing draft</strong><br><br>Extra background<br>A constraint');
-    expect(onInput).toHaveBeenCalledOnce();
   });
 });

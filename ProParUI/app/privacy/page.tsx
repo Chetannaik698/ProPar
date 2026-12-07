@@ -74,7 +74,7 @@ export default function PrivacyPage() {
 
               <div className="mt-6 rounded-xl border border-line bg-white p-5 text-[14.5px] leading-relaxed text-ink-soft space-y-3">
                 <p>
-                  ProPaar (&quot;ProPaar&quot;, &quot;we&quot;, &quot;us&quot;, or &quot;our&quot;) is an assistant that identifies missing context and adds details supplied by users to their drafts.
+                  ProPaar (&quot;ProPaar&quot;, &quot;we&quot;, &quot;us&quot;, or &quot;our&quot;) is an AI-assisted prompt improvement tool designed to help users clarify and improve prompts before sending them to AI services.
                 </p>
                 <p>
                   This Privacy Policy explains how ProPaar handles information when you use the ProPaar Chrome extension and website.
@@ -156,7 +156,7 @@ export default function PrivacyPage() {
                       When you use the ProPaar extension, you may provide text such as prompts, instructions, or other content that you choose to analyze.
                     </p>
                     <p>
-                      ProPaar may process this content only to provide the requested context review features.
+                      ProPaar may process this content only to provide the requested prompt analysis and improvement features.
                     </p>
                     <p>
                       The extension may also process limited technical information necessary for the extension to function, such as information required to communicate with ProPaar&apos;s services.
@@ -176,7 +176,8 @@ export default function PrivacyPage() {
                       {[
                         "Analyze the user's prompt.",
                         "Identify missing context, unclear instructions, assumptions, or other areas that may affect the quality of an AI response.",
-                        "Ask questions about details that are missing from the draft.",
+                        "Generate suggestions for improving the prompt.",
+                        "Generate an improved version of the user's prompt.",
                         "Provide and maintain the ProPaar service.",
                         "Detect and resolve technical problems when necessary.",
                       ].map((item, idx) => (
@@ -200,7 +201,7 @@ export default function PrivacyPage() {
                   </h2>
                   <div className="space-y-3 text-[15px] leading-relaxed text-ink-soft">
                     <p>
-                      ProPaar processes prompt content only when the user requests a context check.
+                      ProPaar processes prompt content only when the user requests analysis or improvement.
                     </p>
                     <p>
                       We do not sell users&apos; prompt content.
@@ -225,7 +226,7 @@ export default function PrivacyPage() {
                       ProPaar does not intentionally retain users&apos; prompt content longer than necessary to provide the requested functionality.
                     </p>
                     <p>
-                      If prompt content is temporarily transmitted to a processing service to identify missing context, it is handled only for that requested operation and is not intentionally stored as a permanent user profile.
+                      If prompt content is temporarily transmitted to a processing service to generate an analysis or improved prompt, it is handled only for that requested operation and is not intentionally stored as a permanent user profile.
                     </p>
                   </div>
                 </article>

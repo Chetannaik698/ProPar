@@ -2,7 +2,7 @@
   "name": "propar",
   "version": "0.1.0",
   "private": true,
-  "description": "ProPaar helps you find and add missing context to drafts.",
+  "description": "ProPar — think better before you send.",
   "packageManager": "pnpm@10.12.4",
   "scripts": {
     "build": "pnpm --filter @propaar/extension build",

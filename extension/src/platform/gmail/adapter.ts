@@ -2,20 +2,17 @@ import type { ActivePlatformAdapter } from '../adapters/types';
 import { isVisibleElement, readElementText, replaceElementText, uniqueVisibleElements } from '../adapters/dom';
 
 const GMAIL_COMPOSER_SELECTORS = [
-  '[g_editable="true"][contenteditable="true"]',
   'div[aria-label="Message Body"][contenteditable="true"]',
   'div[role="textbox"][contenteditable="true"][aria-label*="Message Body"]',
   'div[role="textbox"][contenteditable="true"]',
 ] as const;
 
 const SEND_BUTTON_SELECTORS = [
-  '[role="button"][data-tooltip^="Send"]',
-  '[role="button"][aria-label^="Send"]',
-  'button[aria-label^="Send"]',
+  'div[role="button"][data-tooltip*="Send"]',
+  'div[role="button"][aria-label*="Send"]',
+  'div.aoO',
   '.aoO',
 ] as const;
-
-let lastFocusedComposer: HTMLElement | undefined;
 
 function isEditableComposer(element: HTMLElement): boolean {
   const contentEditable = element.getAttribute('contenteditable');
@@ -28,14 +25,16 @@ function isEditableComposer(element: HTMLElement): boolean {
 
 function queryComposerCandidates(): HTMLElement[] {
   const activeElement = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-  const candidates = uniqueVisibleElements(document.querySelectorAll<HTMLElement>(GMAIL_COMPOSER_SELECTORS.join(',')))
-    .filter((element) => isEditableComposer(element) && isVisibleElement(element));
-  const focused = candidates.find((candidate) => candidate.contains(activeElement));
-  if (focused) lastFocusedComposer = focused;
-  const preferred = lastFocusedComposer;
-  return preferred && candidates.includes(preferred)
-    ? [preferred, ...candidates.filter((candidate) => candidate !== preferred)]
-    : candidates;
+  const matches = GMAIL_COMPOSER_SELECTORS.flatMap((selector) => {
+    try {
+      return Array.from(document.querySelectorAll<HTMLElement>(selector));
+    } catch {
+      return [];
+    }
+  });
+
+  const candidates = uniqueVisibleElements(activeElement ? [activeElement, ...matches] : matches).filter(isEditableComposer);
+  return candidates;
 }
 
 function collectButtons(scope: ParentNode, selectors: readonly string[]): HTMLElement[] {
@@ -54,13 +53,11 @@ function pickBottomRightButton(buttons: HTMLElement[]): HTMLElement | null {
 function findActionButton(composer: HTMLElement | null, selectors: readonly string[]): HTMLElement | null {
   if (!composer?.isConnected) return null;
 
-  for (let container = composer.parentElement; container && container !== document.body; container = container.parentElement) {
-    if (container.matches('[role="main"]') || container.querySelectorAll(GMAIL_COMPOSER_SELECTORS.join(',')).length > 1) break;
-    const button = pickBottomRightButton(collectButtons(container, selectors));
-    if (button) return button;
-    if (container.matches('form, [role="dialog"], .M9')) break;
-  }
-  return null;
+  const container = composer.closest('div.M9') || composer.closest('div.gU') || composer.closest('tr.btC') || composer.parentElement;
+  const scopedMatches = container ? collectButtons(container, selectors) : [];
+  const documentMatches = scopedMatches.length > 0 ? [] : collectButtons(document.body, selectors);
+
+  return pickBottomRightButton([...scopedMatches, ...documentMatches]);
 }
 
 export const gmailAdapter: ActivePlatformAdapter = {

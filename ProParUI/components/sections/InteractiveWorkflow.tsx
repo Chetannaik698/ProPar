@@ -23,8 +23,8 @@ const STEPS = [
   },
   {
     icon: Wand2,
-    title: "Add your context",
-    copy: "You supply the cause, a specific new date, and what stays on track.",
+    title: "Suggestion applied",
+    copy: "Adds the cause, a specific new date, and what stays on track.",
   },
   {
     icon: Send,
@@ -47,7 +47,7 @@ export default function InteractiveWorkflow() {
           className="mb-14 max-w-[56ch]"
         >
           <p className="eyebrow mb-5">Interactive workflow</p>
-          <h2 className="section-heading">Give your draft the background it needs.</h2>
+          <h2 className="section-heading">One draft, five quiet corrections.</h2>
         </motion.div>
 
         <div className="grid gap-10 lg:grid-cols-[0.85fr_1.15fr]">

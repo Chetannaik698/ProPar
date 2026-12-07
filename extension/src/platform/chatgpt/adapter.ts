@@ -11,7 +11,6 @@ export const CHATGPT_COMPOSER_SELECTORS = [
 ] as const;
 
 const SEND_BUTTON_SELECTORS = [
-  'button#composer-submit-button',
   '[data-testid="send-button"]',
   '[data-testid*="send"]',
   '[aria-label="Send prompt"]',
@@ -20,8 +19,6 @@ const SEND_BUTTON_SELECTORS = [
 ] as const;
 
 const MICROPHONE_BUTTON_SELECTORS = [
-  '[data-testid="composer-speech-button"]',
-  '[data-testid="voice-mode-button"]',
   '[data-testid="microphone-button"]',
   '[data-testid*="microphone"]',
   '[data-testid*="voice"]',
@@ -36,7 +33,7 @@ const MICROPHONE_BUTTON_SELECTORS = [
 function queryComposerCandidates(): HTMLElement[] {
   return uniqueVisibleElements(
     CHATGPT_COMPOSER_SELECTORS.flatMap((selector) => Array.from(document.querySelectorAll<HTMLElement>(selector))),
-  ).filter(isVisibleElement);
+  );
 }
 
 function collectButtons(scope: ParentNode, selectors: readonly string[]): HTMLElement[] {
@@ -55,8 +52,11 @@ function pickBottomRightButton(buttons: HTMLElement[]): HTMLElement | null {
 function findActionButton(composer: HTMLElement | null, selectors: readonly string[]): HTMLElement | null {
   if (!composer?.isConnected) return null;
 
-  const scope = composer.closest('form, [data-type="unified-composer"], #thread-bottom-container');
-  return scope ? pickBottomRightButton(collectButtons(scope, selectors)) : null;
+  const form = composer.closest('form');
+  const scopedMatches = collectButtons(form ?? composer, selectors);
+  const documentMatches = scopedMatches.length > 0 ? [] : collectButtons(document.body, selectors);
+
+  return pickBottomRightButton([...scopedMatches, ...documentMatches]);
 }
 
 export const chatGptAdapter: ActivePlatformAdapter = {
@@ -79,7 +79,7 @@ export const chatGptAdapter: ActivePlatformAdapter = {
     replacedAction: 'Replaced',
     successToast: 'Prompt Improved Successfully',
   },
-  matches: (location) => location.hostname === 'chatgpt.com' || location.hostname.endsWith('.chatgpt.com') || location.hostname === 'chat.openai.com',
+  matches: (location) => location.hostname === 'chatgpt.com' || location.hostname.endsWith('.chatgpt.com'),
   getComposerCandidates: queryComposerCandidates,
   readComposer(): string {
     for (const candidate of queryComposerCandidates()) {
@@ -100,7 +100,7 @@ export const chatGptAdapter: ActivePlatformAdapter = {
   getSecondaryActionButton: (composer) => findActionButton(composer, MICROPHONE_BUTTON_SELECTORS),
   getAnchorElement(composer: HTMLElement | null): HTMLElement | null {
     if (!composer) return null;
-    return findActionButton(composer, SEND_BUTTON_SELECTORS) ?? findActionButton(composer, MICROPHONE_BUTTON_SELECTORS);
+    return findActionButton(composer, SEND_BUTTON_SELECTORS);
   },
   getComposerContainer(composer: HTMLElement | null): HTMLElement | null {
     if (!composer) return null;

@@ -188,28 +188,3 @@ export async function analyzePrompt(
     window.clearTimeout(timeout);
   }
 }
-
-export async function findContextQuestions(draft: string, platform: BackendPlatformId, signal: AbortSignal): Promise<string[]> {
-  const body = { prompt: draft, platform };
-  let data: unknown;
-
-  if (canUseExtensionMessaging()) {
-    const response: unknown = await chrome.runtime.sendMessage({ type: 'PROPAR_ANALYZE', mode: 'context', ...body });
-    if (!isRecord(response) || response.ok !== true) throw new AnalysisError('Could not check missing context.');
-    data = response.data;
-  } else {
-    const response = await fetch(new URL('context', API_URL), {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-      signal: AbortSignal.any([signal, AbortSignal.timeout(TIMEOUT_MS)]),
-    });
-    if (!response.ok) throw await readBackendError(response);
-    data = await response.json();
-  }
-
-  if (!isRecord(data) || !Array.isArray(data.questions) || !data.questions.every((question) => typeof question === 'string')) {
-    throw new AnalysisError('Unexpected context response.', 'invalid');
-  }
-  return [...new Set(data.questions)];
-}

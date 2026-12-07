@@ -12,7 +12,6 @@ export interface AnchorPositionManagerOptions {
 }
 
 export class AnchorPositionManager {
-  private composer: HTMLElement | null = null;
   private anchor: HTMLElement | null = null;
   private container: HTMLElement | null = null;
   private hostElement: HTMLElement | null = null;
@@ -22,6 +21,7 @@ export class AnchorPositionManager {
   private intersectionObserver: IntersectionObserver | null = null;
   private listeners = new Set<() => void>();
   private scheduledFrame: number | null = null;
+  private lastPosition: AnchorPoint | null = null;
 
   constructor(private readonly options: AnchorPositionManagerOptions = {}) {}
 
@@ -47,11 +47,7 @@ export class AnchorPositionManager {
   }
 
   getPortalElement(): HTMLElement | null {
-    return this.hostElement?.isConnected ? this.portalElement : null;
-  }
-
-  getComposerElement(): HTMLElement | null {
-    return this.composer;
+    return this.portalElement;
   }
 
   getAnchorElement(): HTMLElement | null {
@@ -87,31 +83,77 @@ export class AnchorPositionManager {
   }
 
   private resolveElements(): void {
-    const adapter = getActivePlatformAdapter();
-    const composer = adapter.getComposerCandidates()[0] ?? null;
-    let anchor = this.options.resolveAnchor?.() ?? adapter.getAnchorElement?.(composer) ?? null;
+    try {
+      const adapter = getActivePlatformAdapter();
+      console.debug('[ProPaar][Anchor] resolveElements for platform:', adapter.id);
 
-    if (anchor && adapter.id !== 'linkedin' && adapter.id !== 'gmail') {
-      anchor = this.findToolbarSubelement(anchor);
+      let nextAnchor = this.options.resolveAnchor?.() ?? null;
+      let nextContainer = this.options.resolveContainer?.() ?? null;
+      console.debug('[ProPaar][Anchor] Options resolution - nextAnchor:', nextAnchor, 'nextContainer:', nextContainer);
+
+      // Fallback to platform adapter detection if constructor options did not resolve
+      if (!nextAnchor) {
+        const nextComposer = adapter.getComposerCandidates()[0] ?? null;
+        console.debug('[ProPaar][Anchor] Fallback check - nextComposer:', nextComposer);
+        if (nextComposer) {
+          nextAnchor = adapter.getAnchorElement?.(nextComposer) ?? null;
+          console.debug('[ProPaar][Anchor] Fallback check - nextAnchor:', nextAnchor);
+          if (!nextContainer) {
+            nextContainer = nextAnchor?.parentElement ?? adapter.getComposerContainer?.(nextComposer) ?? null;
+            console.debug('[ProPaar][Anchor] Fallback check - nextContainer:', nextContainer);
+          }
+        }
+      }
+
+
+      // Resolve the direct subelement wrapper of the horizontal actions toolbar
+      // Skip for LinkedIn and Gmail — their structures differ and walk-up can cause layout thrashing or misidentification
+      if (nextAnchor && adapter.id !== 'linkedin' && adapter.id !== 'gmail') {
+        nextAnchor = this.findToolbarSubelement(nextAnchor);
+      }
+
+      // Ensure that container is the immediate parent of the anchor for inline sibling insertion
+      if (nextAnchor && nextAnchor.parentElement) {
+        nextContainer = nextAnchor.parentElement;
+      }
+
+      console.debug('[ProPaar][Anchor] Final resolved - nextAnchor:', nextAnchor, 'nextContainer:', nextContainer);
+
+      let changed = false;
+      if (nextAnchor !== this.anchor) {
+        this.anchor = nextAnchor;
+        changed = true;
+      }
+      if (nextContainer !== this.container) {
+        this.container = nextContainer;
+        changed = true;
+      }
+
+      if (changed) {
+        this.updateObservers();
+      }
+
+      if (this.anchor && this.container) {
+        this.ensureHost();
+      } else {
+        console.debug('[ProPaar][Anchor] Missing anchor or container. Removing host if attached.');
+        if (this.hostElement && this.hostElement.parentElement) {
+          this.hostElement.parentElement.removeChild(this.hostElement);
+        }
+      }
+    } catch (err) {
+      console.error('[ProPaar][Anchor] Errors:', err);
     }
-
-    const container = anchor?.parentElement ?? this.options.resolveContainer?.() ?? null;
-    const changed = composer !== this.composer || anchor !== this.anchor || container !== this.container;
-    this.composer = composer;
-    this.anchor = anchor;
-    this.container = container;
-
-    if (changed) this.updateObservers();
-    if (!anchor && !composer) {
-      this.hostElement?.remove();
-      return;
-    }
-
-    this.ensureHost();
   }
 
   private ensureHost(): void {
+    if (!this.container || !this.anchor) {
+      console.debug('[ProPaar][Anchor] ensureHost skipped due to missing anchor/container');
+      return;
+    }
+
     if (!this.hostElement) {
+      console.debug('[ProPaar][Anchor] Creating hostElement element');
       this.hostElement = document.createElement('div');
       this.hostElement.setAttribute('data-propaar-anchor-host', '');
       this.hostElement.style.cssText = `
@@ -187,34 +229,23 @@ export class AnchorPositionManager {
       shadowRoot.append(style, this.portalElement);
     }
 
-    const host = this.hostElement;
-    const { anchor, container, composer } = this;
-
-    if (anchor && container) {
-      const margin = getActivePlatformAdapter().id === 'chatgpt' ? '4px' : '6px';
-      host.style.position = 'relative';
-      host.style.top = '';
-      host.style.left = '';
-      host.style.marginLeft = margin;
-      host.style.marginRight = margin;
-      host.style.background = '';
-      if (host.parentElement !== container || host.nextElementSibling !== anchor) {
-        container.insertBefore(host, anchor);
+    // Unwrap any leftover stack wrappers if present
+    const existingStack = this.container.querySelector('[data-propaar-send-stack]');
+    if (existingStack && existingStack.parentElement) {
+      while (existingStack.firstChild) {
+        existingStack.parentElement.insertBefore(existingStack.firstChild, existingStack);
       }
-      return;
+      existingStack.parentElement.removeChild(existingStack);
     }
 
-    if (!composer) return;
+    this.hostElement.style.setProperty('position', 'relative');
+    this.hostElement.style.setProperty('align-self', 'center');
 
-    const rect = composer.getBoundingClientRect();
-    const top = rect.top >= 44 ? rect.top - 44 : rect.bottom + 8;
-    host.style.position = 'fixed';
-    host.style.top = Math.max(4, Math.min(top, window.innerHeight - 40)) + 'px';
-    host.style.left = Math.max(4, Math.min(rect.right - 36, window.innerWidth - 40)) + 'px';
-    host.style.margin = '0';
-    host.style.background = 'Canvas';
-    host.style.borderRadius = '50%';
-    if (host.parentElement !== document.body) document.body.appendChild(host);
+    // Insert as inline sibling directly before the anchor button
+    if (this.hostElement.parentElement !== this.container || this.hostElement.nextElementSibling !== this.anchor) {
+      console.debug('[ProPaar][Anchor] Inserting hostElement before anchor into container');
+      this.container.insertBefore(this.hostElement, this.anchor);
+    }
   }
 
   private startObserving(): void {
@@ -241,14 +272,13 @@ export class AnchorPositionManager {
       childList: true,
       subtree: true,
       attributes: true,
-      attributeFilter: ['class', 'style', 'disabled', 'hidden', 'contenteditable', 'aria-label'],
+      attributeFilter: ['class', 'style', 'disabled', 'hidden'],
     });
 
     // 2. Element specific observers
     this.resizeObserver = new ResizeObserver(() => this.scheduleSync('resize'));
     this.updateObservers();
 
-    document.addEventListener('focusin', this.handleWindowChange);
     window.addEventListener('resize', this.handleWindowChange, { passive: true });
     window.addEventListener('scroll', this.handleWindowChange, { capture: true, passive: true });
     window.addEventListener('propaar:platform-recover', this.handleWindowChange);
@@ -259,7 +289,6 @@ export class AnchorPositionManager {
     this.intersectionObserver?.disconnect();
 
     if (this.resizeObserver) {
-      if (this.composer) this.resizeObserver.observe(this.composer);
       if (this.container) this.resizeObserver.observe(this.container);
       if (this.anchor) this.resizeObserver.observe(this.anchor);
     }
@@ -281,7 +310,6 @@ export class AnchorPositionManager {
     this.intersectionObserver?.disconnect();
     this.intersectionObserver = null;
 
-    document.removeEventListener('focusin', this.handleWindowChange);
     window.removeEventListener('resize', this.handleWindowChange);
     window.removeEventListener('scroll', this.handleWindowChange, { capture: true });
     window.removeEventListener('propar:platform-recover', this.handleWindowChange);
@@ -320,10 +348,97 @@ export class AnchorPositionManager {
     void reason;
     this.resolveElements();
 
+    if (this.anchor && this.container && this.hostElement) {
+      const adapter = getActivePlatformAdapter();
+      const isFlowPlatform =
+        adapter.id === 'chatgpt' ||
+        adapter.id === 'gemini' ||
+        adapter.id === 'claude' ||
+        adapter.id === 'linkedin' ||
+        adapter.id === 'perplexity' ||
+        adapter.id === 'gmail';
+
+      if (isFlowPlatform) {
+        const composerText = adapter.readComposer().trim();
+        const hasText = composerText.length > 0;
+
+        if (!hasText) {
+          this.hostElement.style.setProperty('display', 'none', 'important');
+          return;
+        }
+
+        // Relative inline-flex layout for all flow platforms to sit naturally in toolbar
+        if (this.hostElement.style.position !== 'relative') {
+          this.hostElement.style.position = 'relative';
+        }
+        if (this.hostElement.style.top !== '') {
+          this.hostElement.style.top = '';
+        }
+        if (this.hostElement.style.left !== '') {
+          this.hostElement.style.left = '';
+        }
+
+        if (adapter.id === 'claude') {
+          if (this.container) {
+            this.container.style.setProperty('display', 'flex', 'important');
+            this.container.style.setProperty('align-items', 'center', 'important');
+            this.container.style.setProperty('gap', '10px', 'important');
+            this.container.style.removeProperty('justify-content');
+          }
+          this.hostElement.style.setProperty('margin-left', '6px', 'important');
+          this.hostElement.style.setProperty('margin-right', '0', 'important');
+          this.hostElement.style.setProperty('align-self', 'center', 'important');
+          this.hostElement.style.setProperty('flex-shrink', '0', 'important');
+          this.hostElement.style.setProperty('display', 'inline-flex', 'important');
+
+          const composerCandidates = adapter.getComposerCandidates();
+          const secondary = adapter.getSecondaryActionButton?.(composerCandidates[0] ?? null);
+          if (secondary) {
+            secondary.style.setProperty('margin', '0', 'important');
+            secondary.style.setProperty('align-self', 'center', 'important');
+          }
+          if (this.anchor) {
+            this.anchor.style.setProperty('margin', '0', 'important');
+            this.anchor.style.setProperty('align-self', 'center', 'important');
+          }
+        } else {
+          let marginLeft = '6px';
+          let marginRight = '6px';
+          if (adapter.id === 'gemini') {
+            marginLeft = '6px';
+            marginRight = '6px';
+          } else if (adapter.id === 'chatgpt' || adapter.id === 'perplexity') {
+            marginLeft = '4px';
+            marginRight = '4px';
+          } else if (adapter.id === 'linkedin' || adapter.id === 'gmail') {
+            marginLeft = '6px';
+            marginRight = '6px';
+          }
+
+          this.hostElement.style.setProperty('margin-left', marginLeft, 'important');
+          this.hostElement.style.setProperty('margin-right', marginRight, 'important');
+
+          // Ensure hostElement stays perfectly aligned in serial flow and stays visible
+          this.hostElement.style.setProperty('align-self', 'center');
+          this.hostElement.style.setProperty('flex-shrink', '0');
+          this.hostElement.style.setProperty('display', 'inline-flex', 'important');
+        }
+      }
+
+      if (isFlowPlatform) {
+        return;
+      }
+    }
+
+    const position = this.getRelativePosition();
+    if (position && (this.lastPosition?.top !== position.top || this.lastPosition?.left !== position.left)) {
+      this.lastPosition = position;
+    }
+
     const payload = {
       anchorRect: this.getAnchorRect(),
       containerRect: this.getContainerRect(),
-      position: this.getRelativePosition(),
+      position,
     };
 
     this.options.onChange?.(payload);

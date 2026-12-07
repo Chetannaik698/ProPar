@@ -9,7 +9,6 @@ describe('replaceChatGptComposerPrompt', () => {
   it('replaces textarea text and leaves the caret at the end', () => {
     const composer = document.createElement('textarea');
     composer.id = 'prompt-textarea';
-    composer.getBoundingClientRect = () => new DOMRect(0, 0, 220, 36);
     composer.value = 'Old prompt';
     document.body.append(composer);
 

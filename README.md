@@ -1,6 +1,6 @@
-# ProPaar — Context for your drafts
+# ProPaar — Think Before You Send
 
-ProPaar helps you find missing details and add your own context to drafts in ChatGPT, Claude, Gemini, Gmail, and LinkedIn. Open the ProPaar icon beside the composer, enter your details, and select **Add to draft**. Select **Find missing context** for optional questions about the draft.
+ProPaar is an AI thinking partner that helps people think better before they send. It reviews prompts, emails, LinkedIn posts, and professional writing to surface missing context, hidden assumptions, and blind spots.
 
 ## 🌐 Live Production Links
 
@@ -48,8 +48,6 @@ cd ProParUI && npm run dev
 
 ## 📦 Building Extension for Chrome
 
-The repository includes [propaar-extension.zip](propaar-extension.zip), which you can extract and load as an unpacked extension.
-
 ```bash
 cd extension
 npm run build
@@ -59,6 +57,6 @@ Load the unpacked extension in Chrome:
 2. Enable **Developer mode**.
 3. Click **Load unpacked** and select `extension/dist` from the build you just ran.
 
-To check for missing context with a local backend on port 5000, run `npm run build:local` in `extension` and load `extension/dist-local` instead. Set `VITE_API_URL` to the full analysis endpoint if your backend uses a different URL. Context checks use the sibling `/context` route.
+To review drafts with a local backend on port 5000, run `npm run build:local` in `extension` and load `extension/dist-local` instead. Set `VITE_API_URL` to the full analysis endpoint if your backend uses a different URL.
 
-Run `pnpm --dir extension test` for the browser composer fixtures and `pnpm --dir backend test` for platform routing, knowledge retrieval, and the context API with a fixture provider.
+ProPaar reviews drafts on ChatGPT, Claude, Gemini, Gmail, and LinkedIn. Run `pnpm --dir extension test` for the browser composer fixtures and `pnpm --dir backend test` for platform routing, knowledge retrieval, and the analysis API with a fixture provider.

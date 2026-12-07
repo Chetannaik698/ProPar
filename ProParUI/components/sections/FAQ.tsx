@@ -20,8 +20,8 @@ const FAQS: FaqItem[] = [
     answer: "No. Drafts are analyzed in the moment to generate suggestions and are not stored or used to train any model.",
   },
   {
-    question: "How does ProPaar add context?",
-    answer: "ProPaar asks for relevant details. You write the context you want to include and add it to your existing draft.",
+    question: "Will it rewrite my voice into something generic?",
+    answer: "No — ProPaar keeps your tone and adjusts specifics: missing context, unclear goals, and assumptions. It suggests, you decide what to keep.",
   },
   {
     question: "Is there a free plan?",
