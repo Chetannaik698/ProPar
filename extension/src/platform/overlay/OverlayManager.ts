@@ -1,4 +1,3 @@
-import { ComposerTracker, type ComposerRect, type ToolbarRect } from './ComposerTracker';
 import { ThemeManager, type ThemeState } from './ThemeManager';
 import { AnchorPositionManager } from './AnchorPositionManager';
 import { getActivePlatformAdapter } from '../adapters/registry';
@@ -19,14 +18,10 @@ export interface PopupPosition {
 }
 
 export class OverlayManager {
-  private readonly tracker: ComposerTracker;
   private readonly theme: ThemeManager;
   private readonly anchorManager: AnchorPositionManager;
   private listeners = new Set<() => void>();
-  private composerRect: ComposerRect | null = null;
-  private toolbarRect: ToolbarRect | null = null;
   private themeState: ThemeState;
-  private cleanupTracker: (() => void) | null = null;
   private cleanupTheme: (() => void) | null = null;
   private cleanupAnchor: (() => void) | null = null;
   private cleanupPlatform: (() => void) | null = null;
@@ -40,20 +35,9 @@ export class OverlayManager {
   };
 
   constructor() {
-    this.tracker = new ComposerTracker();
     this.theme = new ThemeManager();
     this.themeState = this.theme.getState();
     this.anchorManager = new AnchorPositionManager({
-      resolveAnchor: () => {
-        const adapter = getActivePlatformAdapter();
-        const composer = this.tracker.getComposerElement();
-        return adapter.getAnchorElement?.(composer) ?? null;
-      },
-      resolveContainer: () => {
-        const adapter = getActivePlatformAdapter();
-        const composer = this.tracker.getComposerElement();
-        return adapter.getComposerContainer?.(composer) ?? null;
-      },
       onChange: () => {
         this.notify();
       },
@@ -63,23 +47,14 @@ export class OverlayManager {
   mount(): HTMLElement {
     const activeAdapter = getActivePlatformAdapter();
     this.cleanupPlatform = activeAdapter.bootstrap?.(() => {
-      this.tracker.refresh();
       this.anchorManager.refresh('platform-recover');
-      this.notify();
     }) ?? null;
 
     // Start tracking
-    this.cleanupTracker = this.tracker.connect();
     this.cleanupTheme = this.theme.connect();
     this.cleanupAnchor = this.anchorManager.connect();
 
     // Subscribe to updates
-    this.tracker.subscribe((composerRect, toolbarRect) => {
-      this.composerRect = composerRect;
-      this.toolbarRect = toolbarRect;
-      this.notify();
-    });
-
     this.theme.subscribe((themeState) => {
       this.themeState = themeState;
       this.notify();
@@ -89,31 +64,21 @@ export class OverlayManager {
   }
 
   unmount(): void {
-    this.cleanupTracker?.();
     this.cleanupTheme?.();
     this.cleanupAnchor?.();
     this.cleanupPlatform?.();
-    this.cleanupTracker = null;
     this.cleanupTheme = null;
     this.cleanupAnchor = null;
     this.cleanupPlatform = null;
     this.listeners.clear();
   }
 
-  getHostElement(): HTMLElement | null {
-    return this.anchorManager.getHostElement();
-  }
-
   getPortalElement(): HTMLElement | null {
     return this.anchorManager.getPortalElement();
   }
 
-  getComposerRect(): ComposerRect | null {
-    return this.composerRect;
-  }
-
-  getToolbarRect(): ToolbarRect | null {
-    return this.toolbarRect;
+  getComposerElement(): HTMLElement | null {
+    return this.anchorManager.getComposerElement();
   }
 
   getThemeState(): ThemeState {

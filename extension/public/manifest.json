@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "ProPaar Alpha",
-  "description": "Think better before you send on ChatGPT, Claude, Gemini, Gmail, and LinkedIn.",
+  "description": "Find and add the context your drafts need in ChatGPT, Claude, Gemini, Gmail, and LinkedIn.",
   "version": "0.1.0",
   "minimum_chrome_version": "120",
   "icons": {
@@ -23,7 +23,7 @@
         "default": "Alt+P",
         "mac": "Alt+P"
       },
-      "description": "Analyze prompt with ProPaar"
+      "description": "Open ProPaar context panel"
     }
   },
   "background": {
@@ -44,11 +44,12 @@
   "content_scripts": [
     {
       "matches": [
-        "https://chatgpt.com/*",
+        "https://*.chatgpt.com/*",
+        "https://chat.openai.com/*",
         "https://gemini.google.com/*",
         "https://gemini.googleusercontent.com/*",
         "https://claude.ai/*",
-        "https://mail.google.com/*",
+        "https://*.mail.google.com/*",
         "https://*.linkedin.com/*",
         "http://localhost:3000/*",
         "https://*.propaar.com/*",
@@ -66,11 +67,12 @@
         "icons/*.png"
       ],
       "matches": [
-        "https://chatgpt.com/*",
+        "https://*.chatgpt.com/*",
+        "https://chat.openai.com/*",
         "https://gemini.google.com/*",
         "https://gemini.googleusercontent.com/*",
         "https://claude.ai/*",
-        "https://mail.google.com/*",
+        "https://*.mail.google.com/*",
         "https://*.linkedin.com/*",
         "http://localhost:3000/*",
         "https://*.propaar.com/*",

@@ -62,3 +62,22 @@ export const analyzePrompt = async (req: Request, res: Response, next: NextFunct
     );
   }
 };
+
+const contextRequestSchema = analysisRequestSchema.pick({ platform: true, prompt: true });
+
+export const findMissingContext = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  const parsed = contextRequestSchema.safeParse(req.body);
+  if (!parsed.success) {
+    return next(new AppError(formatValidationErrors(parsed.error.issues), 400, true, 'VALIDATION_ERROR'));
+  }
+
+  try {
+    const questions = await analysisService.findContextQuestions(parsed.data.prompt, parsed.data.platform);
+    res.status(200).json({ success: true, questions });
+  } catch (error) {
+    if (error instanceof AnalysisServiceError) {
+      return next(new AppError(error.message, error.statusCode, true, error.code));
+    }
+    return next(new AppError('Unable to check missing context right now.', 500, true, 'CONTEXT_CHECK_FAILED'));
+  }
+};

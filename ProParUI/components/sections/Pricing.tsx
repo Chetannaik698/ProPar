@@ -8,7 +8,7 @@ import { fadeUp, viewportOnce } from "@/animations/variants";
 const INCLUDED = [
   "Unlimited reviews across all supported platforms",
   "Goal, context, and blind-spot detection",
-  "One-click rewrite in place",
+  "Add your context to the current draft",
 ];
 
 export default function Pricing() {

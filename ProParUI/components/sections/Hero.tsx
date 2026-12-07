@@ -9,16 +9,15 @@ import { useAuth } from "@/components/AuthContext";
 import { useExtensionStatus } from "@/hooks/useExtensionStatus";
 import { CHROME_STORE_URL } from "@/lib/constants";
 
-const RAW_PROMPT = "write an email to my manager asking for a raise";
+const ORIGINAL_DRAFT = "Hi Priya, could we set up time to review my compensation?";
 
 const FINDINGS = [
-  { icon: Search, label: "Goal detected", detail: "Request a salary increase" },
-  { icon: Eye, label: "Missing context", detail: "Tenure, last review, scope of work" },
-  { icon: Sparkles, label: "Blind spot", detail: "No measurable impact mentioned" },
+  { icon: Search, label: "Background", detail: "When was your last compensation review?" },
+  { icon: Eye, label: "Scope", detail: "What responsibilities have changed since then?" },
+  { icon: Sparkles, label: "Impact", detail: "What results can you point to?" },
 ];
 
-const FINAL_DRAFT =
-  "Subject: Compensation review after two years on the growth team\n\nHi Priya — since my last review, I've led the onboarding redesign (+18% activation) and taken on two direct reports...";
+const FINAL_DRAFT = ORIGINAL_DRAFT + "\n\nSince my last review, I led the onboarding redesign, which increased activation by 18%, and took on two direct reports.";
 
 type Stage = "typing" | "analyzing" | "revealing" | "final" | "hold";
 
@@ -32,7 +31,7 @@ export default function Hero() {
 
   useEffect(() => {
     if (prefersReduced) {
-      setTyped(RAW_PROMPT);
+      setTyped(ORIGINAL_DRAFT);
       setStage("final");
       setVisibleFindings(FINDINGS.length);
       return;
@@ -47,10 +46,10 @@ export default function Hero() {
         setStage("typing");
         setTyped("");
         setVisibleFindings(0);
-        for (let i = 0; i <= RAW_PROMPT.length; i++) {
+        for (let i = 0; i <= ORIGINAL_DRAFT.length; i++) {
           if (cancelled) return;
           await wait(22);
-          setTyped(RAW_PROMPT.slice(0, i));
+          setTyped(ORIGINAL_DRAFT.slice(0, i));
         }
 
         await wait(500);
@@ -103,21 +102,21 @@ export default function Hero() {
           variants={{ visible: { transition: { staggerChildren: 0.1 } } }}
         >
           <motion.p variants={fadeUp} className="eyebrow mb-6">
-            Now in {browserName} — works everywhere you write
+            Context for ChatGPT, Gemini, Gmail, Claude, and LinkedIn
           </motion.p>
 
           <motion.h1
             variants={fadeUp}
             className="font-display text-[clamp(2.6rem,6vw,4.4rem)] leading-[1.02] tracking-[-0.02em] text-ink"
           >
-            Think before
+            Give your draft
             <br />
-            <span className="italic text-ink-soft">you send.</span>
+            <span className="italic text-ink-soft">the context it needs.</span>
           </motion.h1>
 
           <motion.p variants={fadeUp} className="body-copy mt-7 max-w-[46ch] text-[18px]">
-            ProPaar reviews your prompts, emails, LinkedIn posts, and professional writing before
-            you hit send — helping you communicate with greater clarity, confidence, and impact.
+            ProPaar helps you find which details are missing and add your own background, constraints,
+            or references directly to the draft you already wrote.
           </motion.p>
 
           <motion.div variants={fadeUp} className="mt-9 flex flex-col gap-3 sm:flex-row sm:items-center">
@@ -241,7 +240,7 @@ export default function Hero() {
                           className="flex items-center gap-2 pt-1 text-[13px] text-accent"
                         >
                           <CircleCheck size={15} />
-                          Rewriting with full context…
+                          Adding your background…
                         </motion.div>
                       )}
                     </div>
@@ -256,7 +255,7 @@ export default function Hero() {
                   >
                     <div className="flex items-center gap-2 text-[12.5px] font-medium text-accent">
                       <CircleCheck size={15} />
-                      Improved before sending
+                      Context added
                     </div>
                     <p className="whitespace-pre-line font-mono text-[14px] leading-relaxed text-ink-soft">
                       {FINAL_DRAFT}

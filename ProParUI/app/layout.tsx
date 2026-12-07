@@ -56,7 +56,7 @@ export const metadata: Metadata = {
     url: siteUrl,
     title: "ProPaar — Think Before You Send.",
     description:
-      "ProPaar reviews your writing before you hit send — surfacing missing context, hidden assumptions, and blind spots.",
+      "Find missing details and add your context to drafts in ChatGPT, Gemini, Gmail, Claude, and LinkedIn.",
     siteName: "ProPaar",
     images: [{ url: "/og-image.png", width: 1200, height: 630, alt: "ProPaar" }],
   },
@@ -64,7 +64,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "ProPaar — Think Before You Send.",
     description:
-      "ProPaar reviews your writing before you hit send — surfacing missing context, hidden assumptions, and blind spots.",
+      "Find missing details and add your context to drafts in ChatGPT, Gemini, Gmail, Claude, and LinkedIn.",
     images: ["/og-image.png"],
   },
   icons: {

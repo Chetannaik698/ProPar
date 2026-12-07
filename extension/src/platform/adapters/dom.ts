@@ -47,6 +47,47 @@ export function replaceElementText(element: HTMLElement, text: string): boolean 
   return true;
 }
 
+export function appendComposerContext(element: HTMLElement, context: string, footer?: HTMLElement | null): boolean {
+  const text = context.trim();
+  if (!element.isConnected || !text) return false;
+
+  if (element instanceof HTMLTextAreaElement || element instanceof HTMLInputElement) {
+    if (element.readOnly || element.disabled) return false;
+    const separator = element.value.trim() ? '\n\n' : '';
+    element.focus();
+    element.setRangeText(separator + text, element.value.length, element.value.length, 'end');
+    element.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: separator + text }));
+    return true;
+  }
+
+  if (!element.isContentEditable && element.getAttribute('contenteditable') !== 'true') return false;
+  element.focus();
+  const selection = window.getSelection();
+  if (!selection) return false;
+
+  const range = document.createRange();
+  range.selectNodeContents(element);
+  if (footer && element.contains(footer)) range.setEndBefore(footer);
+  const separator = range.toString().trim() ? '\n\n' : '';
+  range.collapse(false);
+  selection.removeAllRanges();
+  selection.addRange(range);
+
+  const insertion = separator + text + (footer ? '\n\n' : '');
+  if (document.execCommand?.('insertText', false, insertion)) return true;
+
+  const fragment = document.createDocumentFragment();
+  insertion.split('\n').forEach((line, index) => {
+    if (index > 0) fragment.append(document.createElement('br'));
+    fragment.append(document.createTextNode(line));
+  });
+  const end = fragment.lastChild;
+  range.insertNode(fragment);
+  if (end) selection.collapse(end, end.textContent?.length ?? 0);
+  element.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: insertion }));
+  return true;
+}
+
 export function uniqueVisibleElements(elements: Iterable<HTMLElement>): HTMLElement[] {
   return [...new Set(elements)].filter((element) => element.isConnected);
 }

@@ -8,6 +8,7 @@ export default tseslint.config(
   {
   ignores: [
     'dist',
+    'dist-local',
     'node_modules',
     'eslint.config.js',
     'postcss.config.js'

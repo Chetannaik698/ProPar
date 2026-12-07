@@ -66,11 +66,14 @@ test('routes each platform through the HTTP API and augments the provider reques
     improvedPrompt: 'Revise the draft for the specified audience.',
   };
   const requestBodies = [];
+  const contextOutput = { questions: ['Who will read this draft?', 'What deadline should they know about?'] };
   const httpFetch = globalThis.fetch;
   t.mock.method(globalThis, 'fetch', (url, options) => {
     assert.equal(new URL(url).hostname, 'generativelanguage.googleapis.com');
-    requestBodies.push(JSON.parse(options.body));
-    return Promise.resolve(Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify(output) }] } }] }));
+    const body = JSON.parse(options.body);
+    requestBodies.push(body);
+    const result = body.systemInstruction.parts[0].text.includes('You identify missing context') ? contextOutput : output;
+    return Promise.resolve(Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify(result) }] } }] }));
   });
 
   for (const [platform, prompt] of cases) {
@@ -87,4 +90,17 @@ test('routes each platform through the HTTP API and augments the provider reques
     assert.match(request.contents[0].parts[0].text, new RegExp(`Platform adapter: ${platform}`, 'i'));
   }
   assert.equal(requestBodies.length, cases.length);
+
+  for (const [platform, prompt] of cases) {
+    const response = await httpFetch(new URL('context', endpoint), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ platform, prompt }),
+    });
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), { success: true, questions: contextOutput.questions });
+    const request = requestBodies.at(-1);
+    assert.match(request.systemInstruction.parts[0].text, /Do not rewrite or answer the draft/);
+    assert.deepEqual(JSON.parse(request.contents[0].parts[0].text), { platform, draft: prompt });
+  }
 });

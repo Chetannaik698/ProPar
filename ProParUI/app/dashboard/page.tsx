@@ -187,7 +187,7 @@ export default function DashboardPage() {
                     Extension is not installed in {browserName}
                   </p>
                   <p className="text-[13px] text-[#8A8F98] mt-0.5">
-                    Add ProPaar Alpha to {browserName} to start optimizing your prompts in real-time.
+                    Add ProPaar Alpha to {browserName} to find missing details and add context to your drafts.
                   </p>
                 </div>
               </div>

@@ -33,8 +33,8 @@ const FEATURES = [
   },
   {
     icon: Brain,
-    title: "Expert thinking",
-    description: "Reasons the way a sharp editor or trusted colleague would, before you press send.",
+    title: "Relevant background",
+    description: "Focuses on the facts that would change how someone responds.",
   },
   {
     icon: MessagesSquare,
@@ -43,28 +43,28 @@ const FEATURES = [
   },
   {
     icon: Wand2,
-    title: "Prompt enhancement",
-    description: "Turns a rough instruction into one a model or a person can act on with confidence.",
+    title: "Your details",
+    description: "Supply the facts, constraints, or references you want to share.",
   },
   {
     icon: RefreshCcw,
-    title: "Replace in place",
-    description: "Swaps your draft for the improved version without leaving the window you're writing in.",
+    title: "Add to draft",
+    description: "Insert your context alongside the draft you already wrote.",
   },
   {
     icon: FileCheck2,
-    title: "Communication review",
-    description: "Reads for clarity and tone the way your reader will, not the way you intended it.",
+    title: "Audience context",
+    description: "Check what a particular reader needs to know about your request.",
   },
   {
     icon: Layers,
     title: "Cross-platform intelligence",
-    description: "The same review, tuned for Gmail, LinkedIn, ChatGPT, Claude, and Gemini.",
+    description: "Context suggestions for Gmail, LinkedIn, ChatGPT, Claude, and Gemini.",
   },
   {
     icon: ShieldCheck,
     title: "Privacy first",
-    description: "Your drafts are analyzed in the moment and never stored or used for training.",
+    description: "Drafts are checked when you select Find missing context. You can also add context directly.",
   },
 ];
 
@@ -81,7 +81,7 @@ export default function HowProPaarThinks() {
         >
           <p className="eyebrow mb-5">How ProPaar thinks</p>
           <h2 className="section-heading">
-            Ten quiet checks, run in the second before you hit send.
+            Find the context your draft needs.
           </h2>
         </motion.div>
 

@@ -22,8 +22,6 @@ function mount(): void {
     return;
   }
 
-  // Mount ProPaar extension to document body
-  // The extension uses an overlay architecture and does NOT modify ChatGPT's DOM
   const rootElement = document.createElement('div');
   rootElement.id = 'propaar-extension-root';
   rootElement.style.cssText = `
@@ -36,81 +34,6 @@ function mount(): void {
     z-index: 2147483647;
   `;
   document.body.appendChild(rootElement);
-
-  // Inject light DOM styles to ensure the portaled ProPaarIcon button has a transparent background
-  const globalStyle = document.createElement('style');
-  globalStyle.id = 'propaar-extension-global-styles';
-  globalStyle.textContent = `
-    .propaar-popup,
-    .analysis-shell,
-    .analysis-shell-body,
-    .propaar-icon {
-      pointer-events: auto !important;
-    }
-    .propaar-icon {
-      background: transparent !important;
-      border: none !important;
-      box-shadow: none !important;
-      outline: none !important;
-    }
-    .propaar-icon:hover {
-      background: rgba(0, 0, 0, 0.06) !important;
-    }
-    [data-theme="dark"] .propaar-icon:hover {
-      background: rgba(255, 255, 255, 0.12) !important;
-    }
-
-    /* Inline flex anchor host styles for single horizontal row alignment */
-    [data-propaar-anchor-host] {
-      display: inline-flex !important;
-      align-items: center !important;
-      justify-content: center !important;
-      width: 36px !important;
-      height: 36px !important;
-      flex: 0 0 auto !important;
-      flex-shrink: 0 !important;
-      position: relative !important;
-      top: 0 !important;
-      left: 0 !important;
-      vertical-align: middle !important;
-      align-self: center !important;
-      pointer-events: auto !important;
-      z-index: 2147483647 !important;
-    }
-    [data-propaar-anchor-host] .propaar-icon {
-      display: inline-flex !important;
-      align-items: center !important;
-      justify-content: center !important;
-      width: 36px !important;
-      height: 36px !important;
-      border: none !important;
-      border-radius: 50% !important;
-      background: transparent !important;
-      color: inherit !important;
-      cursor: pointer !important;
-      padding: 0 !important;
-      margin: 0 !important;
-      box-shadow: none !important;
-      outline: none !important;
-      transition: background-color 0.2s cubic-bezier(0.4, 0, 0.2, 1), transform 0.15s ease !important;
-    }
-    [data-propaar-anchor-host] .propaar-icon:hover {
-      background: rgba(125, 125, 125, 0.18) !important;
-    }
-    [data-propaar-anchor-host] .propaar-icon img {
-      width: 20px !important;
-      height: 20px !important;
-      max-width: 20px !important;
-      max-height: 20px !important;
-      display: block !important;
-      object-fit: contain !important;
-    }
-    [data-propaar-anchor-host] .propaar-icon:focus-visible {
-      outline: 2px solid #0b57d0 !important;
-      outline-offset: 2px !important;
-    }
-  `;
-  document.head.appendChild(globalStyle);
 
   const shadowRoot = rootElement.attachShadow({ mode: 'open' });
 

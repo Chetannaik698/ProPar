@@ -1,4 +1,5 @@
 import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import react from '@vitejs/plugin-react';
 import { loadEnv } from 'vite';
 import { defineConfig } from 'vitest/config';
@@ -6,9 +7,10 @@ import manifest from './public/manifest.json';
 
 const productionApi = 'https://propar-backend.onrender.com/api/v1/analyze';
 const localApi = 'http://localhost:5000/api/v1/analyze';
+const extensionDirectory = fileURLToPath(new URL('.', import.meta.url));
 
 export default defineConfig(({ mode }) => {
-  const configuredApi = loadEnv(mode, __dirname, 'VITE_').VITE_API_URL;
+  const configuredApi = loadEnv(mode, extensionDirectory, 'VITE_').VITE_API_URL;
   const apiUrl = configuredApi || (mode === 'local-api' ? localApi : productionApi);
   const endpoint = new URL(apiUrl);
   if (endpoint.protocol !== 'https:' && endpoint.protocol !== 'http:') {
@@ -35,8 +37,8 @@ export default defineConfig(({ mode }) => {
       assetsInlineLimit: 100000,
       rollupOptions: {
         input: {
-          background: resolve(__dirname, 'src/background.ts'),
-          content: resolve(__dirname, 'src/content.tsx'),
+          background: resolve(extensionDirectory, 'src/background.ts'),
+          content: resolve(extensionDirectory, 'src/content.tsx'),
         },
         output: {
           entryFileNames: '[name].js',
