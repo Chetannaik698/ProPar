@@ -41,6 +41,11 @@ export interface PlatformLabels {
   recommendationsTitle?: string;
 }
 
+export interface ConversationMessage {
+  role: 'user' | 'assistant';
+  content: string;
+}
+
 export interface ActivePlatformAdapter {
   id: PlatformId;
   platformName: string;
@@ -50,6 +55,7 @@ export interface ActivePlatformAdapter {
   matches(location: Location): boolean;
   getComposerCandidates(): HTMLElement[];
   readComposer(): string;
+  readConversationHistory?(): ConversationMessage[];
   replaceComposer(text: string): boolean;
   getPrimaryActionButton(composer: HTMLElement | null): HTMLElement | null;
   getSecondaryActionButton?(composer: HTMLElement | null): HTMLElement | null;

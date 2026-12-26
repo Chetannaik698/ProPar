@@ -3,6 +3,7 @@ export interface Profile {
   avatarUrl: string | null;
   remaining: number;
   total: number;
+  styleEnabled?: boolean;
 }
 
 export type AccountState = Profile | 'signed-out' | 'unavailable' | 'loading';
@@ -20,8 +21,13 @@ export async function getProfile(): Promise<AccountState> {
       credentials: 'include', cache: 'no-store',
     });
     if (response.status === 401) return 'signed-out';
-    const { user } = await response.json() as { user: Profile & { usage: Pick<Profile, 'remaining' | 'total'> } };
-    return { name: user.name, avatarUrl: user.avatarUrl, remaining: user.usage.remaining, total: user.usage.total };
+    const { user } = await response.json() as {
+      user: Omit<Profile, 'remaining' | 'total' | 'styleEnabled'> & {
+        usage: Pick<Profile, 'remaining' | 'total'>;
+        style?: { enabled?: boolean };
+      };
+    };
+    return { name: user.name, avatarUrl: user.avatarUrl, remaining: user.usage.remaining, total: user.usage.total, styleEnabled: user.style?.enabled === true };
   } catch {
     return 'unavailable';
   }

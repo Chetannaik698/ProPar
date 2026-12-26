@@ -38,7 +38,7 @@ export default function SettingsPage() {
           <div className="flex flex-wrap items-start justify-between gap-5">
             <div className="max-w-2xl">
               <h2 id="style-title" className="flex items-center gap-2 text-[16px] font-semibold text-[#0B0D12]"><BrainCircuit size={18} className="text-[#2F5DE0]" /> Learn my writing style</h2>
-              <p className="mt-2 text-[13px] leading-relaxed text-[#737d8e]">With this on, ProPar keeps a few style tags from up to six completed reviews and uses repeated preferences in later reviews. Your draft text is not saved for this feature. What you ask for in the current prompt always takes priority.</p>
+              <p className="mt-2 text-[13px] leading-relaxed text-[#737d8e]">With this on, ProPar sends up to six recent messages from the currently open ChatGPT, Claude, or Gemini conversation with your draft, so it can resolve references and learn your style. It keeps a few style tags from up to six completed reviews; only recurring traits shape later prompts. Chat messages and drafts are not saved by ProPar. Your current request always takes priority.</p>
               {learnedStyle?.enabled && <p className="mt-3 flex items-start gap-2 text-[12px] leading-relaxed text-[#52617a]"><Sparkles size={14} className="mt-0.5 shrink-0 text-[#4966c8]" />{learnedStyle.samples} recent review{learnedStyle.samples === 1 ? "" : "s"} learned{learnedStyle.traits.length ? `: ${learnedStyle.traits.join(", ")}` : ". Repeated style preferences will appear as you use ProPar."}</p>}
               {error && <p className="mt-3 text-[12px] text-red-600" role="alert">{error}</p>}
             </div>

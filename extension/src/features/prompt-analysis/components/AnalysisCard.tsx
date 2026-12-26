@@ -45,9 +45,9 @@ export function AnalysisCard({ onClose, autoAnalyze = false, hasDraft = true, pl
   const canReview = !!profile && (remaining ?? 0) > 0;
   useEffect(() => {
     if (canReview && autoAnalyze && phase === 'idle' && !error) {
-      void start();
+      void start(undefined, profile?.styleEnabled === true);
     }
-  }, [canReview, autoAnalyze, error, phase, start]);
+  }, [canReview, autoAnalyze, error, phase, profile?.styleEnabled, start]);
 
   if (!profile || (remaining === 0 && phase === 'idle')) {
     const signedOut = account === 'signed-out';

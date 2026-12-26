@@ -44,7 +44,13 @@ export class AnalysisService {
   ): Promise<AnalysisResult> {
     const startedAt = Date.now();
     let lastError: Error | null = null;
-    const retrievedDocs = await ragPipeline.retrievalService.retrieve({ prompt, platform, clarificationAnswers })
+    const recentContext = history
+      .filter(({ role, content }) => role !== 'user' || content.trim() !== prompt.trim())
+      .slice(-6)
+      .map(({ role, content }) => `${role}: ${content}`)
+      .join('\n')
+      .slice(0, 6000);
+    const retrievedDocs = await ragPipeline.retrievalService.retrieve({ prompt, platform, clarificationAnswers, intent: recentContext })
       .catch((error: unknown) => {
         console.warn('[RAG] Could not retrieve knowledge for analysis', {
           platform,

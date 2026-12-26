@@ -15,7 +15,7 @@ async function readProfile(): Promise<AccountState> {
     if (response.status === 401 || response.status === 404) return 'signed-out';
     if (!response.ok) return 'unavailable';
     const data = await response.json() as { user?: {
-      name: string; avatarUrl?: string; usage?: { remaining: number; total: number };
+      name: string; avatarUrl?: string; usage?: { remaining: number; total: number }; style?: { enabled?: boolean };
     } };
     const user = data.user;
     if (!user?.usage || !Number.isInteger(user.usage.remaining) || !Number.isInteger(user.usage.total)) return 'unavailable';
@@ -25,6 +25,7 @@ async function readProfile(): Promise<AccountState> {
       avatarUrl: photo && /^https:\/\/([a-z0-9-]+\.)*googleusercontent\.com\//i.test(photo) ? photo : null,
       remaining: user.usage.remaining,
       total: user.usage.total,
+      styleEnabled: user.style?.enabled === true,
     };
   } catch {
     return 'unavailable';

@@ -5,9 +5,9 @@ import { Lock, EyeOff, Trash2 } from "lucide-react";
 import { fadeUp, stagger, viewportOnce } from "@/animations/variants";
 
 const POINTS = [
-  { icon: Lock, title: "Analyzed, not stored", copy: "Your drafts are reviewed in the moment and discarded immediately after." },
-  { icon: EyeOff, title: "Never used for training", copy: "Nothing you write becomes part of any model, ProPaar's or anyone else's." },
-  { icon: Trash2, title: "You control the data", copy: "Clear your history at any time from the extension settings, in one click." },
+  { icon: Lock, title: "Context is opt-in", copy: "Turn on Learn my writing style to include up to six recent messages from the current AI conversation in a review." },
+  { icon: EyeOff, title: "No chat text saved", copy: "Review history keeps time, platform, and score. Optional personalization keeps a few style tags; recurring traits shape later prompts." },
+  { icon: Trash2, title: "You control personalization", copy: "Reset learned style tags or turn the feature off at any time from Settings." },
 ];
 
 export default function PrivacyFirst() {

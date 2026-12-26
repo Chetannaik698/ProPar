@@ -1,5 +1,5 @@
 import { isVisibleElement, readElementText, replaceElementText, uniqueVisibleElements } from '../adapters/dom';
-import type { ActivePlatformAdapter } from '../adapters/types';
+import type { ActivePlatformAdapter, ConversationMessage } from '../adapters/types';
 
 const CLAUDE_COMPOSER_SELECTORS = [
   'div[contenteditable="true"]',
@@ -169,6 +169,28 @@ export const claudeAdapter: ActivePlatformAdapter = {
     }
 
     return '';
+  },
+  readConversationHistory(): ConversationMessage[] {
+    const messages = Array.from(document.querySelectorAll<HTMLElement>([
+      'main [data-testid="user-message"]',
+      'main [data-testid="assistant-message"]',
+      'main [data-testid*="human-turn"]',
+      'main [data-testid*="assistant-turn"]',
+      'main .font-user-message',
+      'main .font-claude-response',
+    ].join(',')));
+    const extracted = messages.map<ConversationMessage>((element) => {
+      const marker = `${element.getAttribute('data-testid') ?? ''} ${element.className}`.toLowerCase();
+      return {
+        role: /user-message|human-turn|font-user-message/.test(marker) ? 'user' : 'assistant',
+        content: readElementText(element).replace(/\u200B/g, '').trim().slice(0, 1000),
+      };
+    }).filter(({ content }) => content.length > 0);
+    const unique = extracted.filter((message, index) => {
+      const previous = extracted[index - 1];
+      return !previous || previous.role !== message.role || previous.content !== message.content;
+    });
+    return unique.slice(-6);
   },
   replaceComposer(text: string): boolean {
     const candidates = queryComposerCandidates();

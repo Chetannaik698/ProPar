@@ -18,6 +18,7 @@ export function useAnalysisFlow(platform: ActivePlatformAdapter = getActivePlatf
   const inFlightRef = useRef<AbortController | null>(null);
   const promptRef = useRef('');
   const historyRef = useRef<HistoryItem[]>([]);
+  const includeConversationContextRef = useRef(false);
 
   const clearTimers = useCallback(() => {
     timersRef.current.forEach((timer) => window.clearTimeout(timer));
@@ -48,7 +49,7 @@ export function useAnalysisFlow(platform: ActivePlatformAdapter = getActivePlatf
     });
   }, [clearTimers]);
 
-  const start = useCallback(async (customPrompt?: string) => {
+  const start = useCallback(async (customPrompt?: string, includeConversationContext = false) => {
     if (inFlightRef.current) return;
     console.debug('[ProPaar] Review button clicked', { platform: platform.id });
     setError(null);
@@ -63,7 +64,9 @@ export function useAnalysisFlow(platform: ActivePlatformAdapter = getActivePlatf
       const prompt = customPrompt ?? platform.readComposer();
       promptRef.current = prompt;
       setIsOriginalPromptEmpty(prompt.trim().length === 0);
-      historyRef.current = [{ role: 'user', content: prompt }];
+      includeConversationContextRef.current = includeConversationContext;
+      const conversation = includeConversationContext ? platform.readConversationHistory?.().slice(-6) ?? [] : [];
+      historyRef.current = [...conversation, { role: 'user', content: prompt }];
       const res = await analyzePrompt(prompt, platform.backendPlatform, controller.signal, [], historyRef.current);
       if (controller.signal.aborted) return;
       setAnalysis(res.analysis);
@@ -131,7 +134,7 @@ export function useAnalysisFlow(platform: ActivePlatformAdapter = getActivePlatf
 
   const retry = useCallback(() => {
     setError(null);
-    void start(promptRef.current || undefined);
+    void start(promptRef.current || undefined, includeConversationContextRef.current);
   }, [start]);
 
   const dismissError = useCallback(() => {

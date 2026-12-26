@@ -1,4 +1,4 @@
-import type { ActivePlatformAdapter } from '../adapters/types';
+import type { ActivePlatformAdapter, ConversationMessage } from '../adapters/types';
 import { isVisibleElement, readElementText, replaceElementText, uniqueVisibleElements } from '../adapters/dom';
 
 const GEMINI_COMPOSER_SELECTORS = [
@@ -142,6 +142,15 @@ export const geminiAdapter: ActivePlatformAdapter = {
     }
 
     return '';
+  },
+  readConversationHistory(): ConversationMessage[] {
+    return Array.from(document.querySelectorAll<HTMLElement>('user-query, model-response'))
+      .map<ConversationMessage>((element) => ({
+        role: element.tagName.toLowerCase() === 'user-query' ? 'user' : 'assistant',
+        content: readElementText(element).replace(/\u200B/g, '').trim().slice(0, 1000),
+      }))
+      .filter(({ content }) => content.length > 0)
+      .slice(-6);
   },
   replaceComposer(text: string): boolean {
     const candidates = queryComposerCandidates();

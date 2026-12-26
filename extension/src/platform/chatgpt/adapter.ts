@@ -1,4 +1,4 @@
-import type { ActivePlatformAdapter } from '../adapters/types';
+import type { ActivePlatformAdapter, ConversationMessage } from '../adapters/types';
 import { isVisibleElement, readElementText, replaceElementText, uniqueVisibleElements } from '../adapters/dom';
 
 export const CHATGPT_COMPOSER_SELECTORS = [
@@ -129,6 +129,15 @@ export const chatGptAdapter: ActivePlatformAdapter = {
   readComposer(): string {
     const [composer] = queryComposerCandidates();
     return composer ? readElementText(composer).replace(/\u200B/g, '').trim() : '';
+  },
+  readConversationHistory(): ConversationMessage[] {
+    return Array.from(document.querySelectorAll<HTMLElement>('[data-message-author-role="user"], [data-message-author-role="assistant"]'))
+      .map((element) => ({
+        role: element.getAttribute('data-message-author-role') as ConversationMessage['role'],
+        content: readElementText(element).replace(/\u200B/g, '').trim().slice(0, 1000),
+      }))
+      .filter(({ content }) => content.length > 0)
+      .slice(-6);
   },
   replaceComposer(text: string): boolean {
     const [composer] = queryComposerCandidates();

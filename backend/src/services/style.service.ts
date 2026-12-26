@@ -38,7 +38,7 @@ export function styleGuidance(state: StyleState): string {
   if (!enabled) return '';
   return [
     'Include one additional JSON field styleTags, an array of up to four exact values chosen from ' + TRAITS.join(', ') + '.',
-    'Identify only the style of the current user’s own wording and explicit positive preferences in this draft or clarification answers, in any language. Ignore quoted text, code, mistakes, negated preferences, prior habits and your rewrite. Use [] if unclear.',
+    'Identify only the style of the current user’s own wording and explicit positive preferences in this draft, clarification answers, and USER messages in supplied conversation history, in any language. Ignore assistant messages, quoted text, code, mistakes, negated preferences, prior stored habits and your rewrite. Use [] if unclear.',
     traits.length ? 'For improvedPrompt, the user often prefers ' + traits.join(', ') + '. Use those preferences only where they fit. The current request, language, facts and task always take priority. Do not add new requirements, announce preferences or copy prior content.' : '',
   ].filter(Boolean).join('\n');
 }

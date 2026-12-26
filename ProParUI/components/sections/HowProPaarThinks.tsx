@@ -33,8 +33,8 @@ const FEATURES = [
   },
   {
     icon: Brain,
-    title: "Expert thinking",
-    description: "Reasons the way a sharp editor or trusted colleague would, before you press send.",
+    title: "Context engineering",
+    description: "Chooses the useful background, audience, limits, and level of detail the receiving model needs.",
   },
   {
     icon: MessagesSquare,
@@ -43,8 +43,8 @@ const FEATURES = [
   },
   {
     icon: Wand2,
-    title: "Prompt enhancement",
-    description: "Turns a rough instruction into one a model or a person can act on with confidence.",
+    title: "Lean prompt design",
+    description: "Removes repetition while keeping the context and constraints that improve the result.",
   },
   {
     icon: RefreshCcw,
@@ -64,7 +64,7 @@ const FEATURES = [
   {
     icon: ShieldCheck,
     title: "Privacy first",
-    description: "Your drafts are analyzed in the moment and never stored or used for training.",
+    description: "Draft text is not kept in account history. Optional style learning saves small preference tags.",
   },
 ];
 
@@ -81,7 +81,7 @@ export default function HowProPaarThinks() {
         >
           <p className="eyebrow mb-5">How ProPaar thinks</p>
           <h2 className="section-heading">
-            Ten quiet checks, run in the second before you hit send.
+            Give the model the context it needs, without burying the task.
           </h2>
         </motion.div>
 
