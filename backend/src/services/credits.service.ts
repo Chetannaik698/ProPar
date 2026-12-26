@@ -1,5 +1,6 @@
 import { User, type ReviewRecord } from '../models/User.js';
 import { AppError } from '../middleware/errorHandler.js';
+import { styleSample } from './style.service.js';
 import type { PlatformId } from '../types/analysis.types.js';
 
 export const REVIEW_LIMIT = 10;
@@ -32,7 +33,7 @@ export async function reserveReview(userId: string, requestId: string, platform:
     'reviews.requestId': { $ne: requestId },
   }, {
     $push: { reviews: { requestId, platform, expiresAt: new Date(now.getTime() + RESERVATION_MS) } },
-  }, { projection: { styleVersion: 1, styleSamples: 1 } });
+  }, { projection: { styleVersion: 1, styleSamples: 1, learningSamples: 1 } });
   if (result) return result;
   const user = await User.findById(userId).select('reviews');
   if (!user) throw new AppError('Sign in to ProPaar to review a draft.', 401, true, 'AUTH_REQUIRED');
@@ -51,12 +52,16 @@ export async function releaseReview(userId: string, requestId: string) {
   });
 }
 
-export async function completeReview(userId: string, requestId: string, score: number) {
+export async function completeReview(userId: string, requestId: string, score: number, tags: string[] = []) {
   const user = await User.findOneAndUpdate({
     _id: userId,
     reviews: { $elemMatch: { requestId, completedAt: { $exists: false } } },
   }, {
-    $set: { 'reviews.$.score': score, 'reviews.$.completedAt': new Date() },
+    $set: {
+      'reviews.$.score': score,
+      'reviews.$.completedAt': new Date(),
+      'reviews.$.styleTags': styleSample(tags).tags,
+    },
     $unset: { 'reviews.$.expiresAt': 1 },
   }, { new: true, runValidators: true, projection: { reviews: 1 } });
   if (!user) throw new AppError('This review expired. Please retry.', 409, true, 'REVIEW_EXPIRED');

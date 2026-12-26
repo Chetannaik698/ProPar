@@ -4,7 +4,7 @@ ProPaar uses skills to improve a draft before the user sends it. For example, â€
 
 ## How selection works
 
-1. [The router](src/skills/router.ts) scores distinct groups of signals in the draft and clarification answers. A follow-up with no direct match can use the previous user turn. When Learn my writing style is enabled, the extension also sends up to six recent messages from the currently open ChatGPT, Claude, or Gemini conversation. It does not read other chat threads or the user's full history.
+1. [The router](src/skills/router.ts) scores distinct groups of signals in the draft and clarification answers. A follow-up with no direct match can use the previous user turn. When Learn from my usage is enabled, the extension also sends up to six recent messages from the currently open ChatGPT, Claude, or Gemini conversation. It does not read other chat threads or the user's full history.
 2. The system message includes brief descriptions of all skills and detailed guidance and examples for up to two matches. Platform and general knowledge retrieval runs independently. Draft text and clarification replies stay in the user message.
 3. In the same analysis call, the model chooses skills by meaning and can reject incidental matches. It can use the short guidance for a skill the local rules missed. For a general request, it can choose none. The model applies the context to the questions or improved draft. Gmail still produces an email and LinkedIn a post.
 4. The API returns up to two display names in `analysis.skills`. Only known IDs map to labels. If the model omits the field, the server uses the local shortlist. An explicit empty selection stays empty. The extension keeps these labels outside the text it inserts or copies.
@@ -20,7 +20,7 @@ ProPaar uses skills to improve a draft before the user sends it. For example, â€
 | Marketing | Audience, offer, channel and action |
 | Business strategy | Decision criteria, tradeoffs and assumptions to test |
 
-These guides are curated prompt instructions. They do not update model weights, fetch current law or perform web research at runtime. Local signals mainly recognize English. Review the actual draft before relying on a high-stakes output.
+These guides are curated prompt instructions. The opt-in account learning profile stores closed-set style tags and feedback categories, not prompt or response text; later reviews can use those signals. This adapts the request sent to the LLM but does not update model weights, fetch current law or perform web research at runtime. Local signals mainly recognize English. Review the actual draft before relying on a high-stakes output.
 
 ## Adding a skill
 

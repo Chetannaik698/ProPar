@@ -67,7 +67,7 @@ export interface Usage {
 export interface AuthUser {
   usage?: Usage;
   owner?: boolean;
-  style?: { enabled: boolean; samples: number; traits: string[] };
+  style?: { enabled: boolean; samples: number; feedbackCount?: number; traits: string[]; corrections?: { reason: string; count: number }[] };
   id: string;
   email: string;
   name: string;

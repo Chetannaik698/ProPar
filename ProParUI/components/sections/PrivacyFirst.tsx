@@ -5,7 +5,7 @@ import { Lock, EyeOff, Trash2 } from "lucide-react";
 import { fadeUp, stagger, viewportOnce } from "@/animations/variants";
 
 const POINTS = [
-  { icon: Lock, title: "Context is opt-in", copy: "Turn on Learn my writing style to include up to six recent messages from the current AI conversation in a review." },
+  { icon: Lock, title: "Context and learning are opt-in", copy: "Turn on Learn from my usage to include recent chat context and let feedback shape your private preference profile." },
   { icon: EyeOff, title: "No chat text saved", copy: "Review history keeps time, platform, and score. Optional personalization keeps a few style tags; recurring traits shape later prompts." },
   { icon: Trash2, title: "You control personalization", copy: "Reset learned style tags or turn the feature off at any time from Settings." },
 ];

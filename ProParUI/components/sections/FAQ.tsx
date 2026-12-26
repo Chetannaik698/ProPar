@@ -17,7 +17,7 @@ const FAQS: FaqItem[] = [
   },
   {
     question: "Does ProPaar store what I write?",
-    answer: "ProPaar's account history does not keep your draft text. If you enable Learn my writing style, it stores a few preference tags from recent ProPaar reviews, not the prompts themselves.",
+    answer: "ProPaar does not keep prompt or response text in its learning profile. If you enable Learn from my usage, it stores compact style tags and your feedback rating/category so future reviews can better match your preferences.",
   },
   {
     question: "Will it rewrite my voice into something generic?",

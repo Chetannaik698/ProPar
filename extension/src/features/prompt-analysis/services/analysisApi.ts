@@ -6,6 +6,13 @@ const TIMEOUT_MS = 75_000;
 let lastReadyAt: number | undefined;
 
 type AnalysisErrorCode = 'network' | 'timeout' | 'invalid' | 'unknown' | 'rate_limit' | 'provider';
+export type LearningFeedbackReason =
+  | 'too_long'
+  | 'too_short'
+  | 'missed_requirement'
+  | 'added_details'
+  | 'tone_mismatch'
+  | 'format_mismatch';
 
 export class AnalysisError extends Error {
   code: AnalysisErrorCode;
@@ -223,4 +230,41 @@ export async function analyzePrompt(
   } finally {
     window.clearTimeout(timeout);
   }
+}
+
+export async function submitLearningFeedback(
+  requestId: string,
+  rating: 'helpful' | 'needs_work',
+  reason?: LearningFeedbackReason,
+): Promise<void> {
+  const payload = { requestId, rating, ...(reason ? { reason } : {}) };
+  if (canUseExtensionMessaging()) {
+    await new Promise<void>((resolve, reject) => {
+      chrome.runtime.sendMessage(
+        { type: 'PROPAR_LEARNING_FEEDBACK', ...payload },
+        (response: { ok?: boolean; error?: string } | undefined) => {
+          const runtimeError = chrome.runtime.lastError;
+          if (runtimeError) {
+            reject(new AnalysisError('ProPaar could not save your feedback. Please try again.', 'network'));
+            return;
+          }
+          if (!response?.ok) {
+            reject(new AnalysisError(response?.error || 'ProPaar could not save your feedback.', 'provider'));
+            return;
+          }
+          resolve();
+        },
+      );
+    });
+    return;
+  }
+
+  const response = await fetch(new URL('/api/v1/learning-feedback', API_URL), {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+    signal: AbortSignal.timeout(20_000),
+  });
+  if (!response.ok) throw await readBackendError(response);
 }

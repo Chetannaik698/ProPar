@@ -16,6 +16,7 @@ import {
   SuccessToast
 } from './ResultCards';
 import { formatImprovedPrompt } from '../services/promptFormatter';
+import { LearningFeedback } from './LearningFeedback';
 import type { ActivePlatformAdapter } from '../../../platform/adapters/types';
 import { Clipboard, FilePenLine, CheckCircle2, RotateCw, Check } from 'lucide-react';
 
@@ -25,6 +26,8 @@ interface ResultsViewProps {
   platform: ActivePlatformAdapter;
   isOriginalPromptEmpty?: boolean;
   onRegenerate?: () => void;
+  reviewId?: string;
+  learningEnabled?: boolean;
 }
 export type CopyState = 'idle' | 'copied';
 
@@ -54,7 +57,15 @@ function parseGmailEmail(text = '') {
   return { subject, greeting, body, closing, signature };
 }
 
-export function ResultsView({ analysis, onClose, platform, isOriginalPromptEmpty = false, onRegenerate }: ResultsViewProps) {
+export function ResultsView({
+  analysis,
+  onClose,
+  platform,
+  isOriginalPromptEmpty = false,
+  onRegenerate,
+  reviewId,
+  learningEnabled = false,
+}: ResultsViewProps) {
   const [activeTab, setActiveTab] = useState<'output' | 'insights'>('output');
   const [copyState, setCopyState] = useState<CopyState>('idle');
   const [replaceState, setReplaceState] = useState<'idle' | 'ready' | 'success'>('idle');
@@ -297,6 +308,7 @@ export function ResultsView({ analysis, onClose, platform, isOriginalPromptEmpty
                 replaceState={replaceState}
               />
             )}
+            <LearningFeedback enabled={learningEnabled} requestId={reviewId} />
           </motion.div>
         ) : (
           <motion.div

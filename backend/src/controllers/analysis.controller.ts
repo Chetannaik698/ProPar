@@ -49,7 +49,7 @@ export const analyzePrompt = async (req: Request, res: Response, next: NextFunct
     );
     const creditsRemaining = result.analysis.needsClarification
       ? await releaseReview(userId, requestId)
-      : await completeReview(userId, requestId, result.analysis.thinkingScore);
+      : await completeReview(userId, requestId, result.analysis.thinkingScore, result.styleTags);
     reserved = false;
     if (personalize && !result.analysis.needsClarification) {
       // A reset during generation invalidates the original version.
@@ -68,6 +68,7 @@ export const analyzePrompt = async (req: Request, res: Response, next: NextFunct
         provider: result.provider,
         model: result.model,
         processingTime,
+        requestId,
         version: 'v1',
       },
     };

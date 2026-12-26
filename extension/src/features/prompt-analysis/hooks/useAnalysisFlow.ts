@@ -11,6 +11,7 @@ export function useAnalysisFlow(platform: ActivePlatformAdapter = getActivePlatf
   const [phase, setPhase] = useState<AnalysisPhase>('idle');
   const [completedStepCount, setCompletedStepCount] = useState(0);
   const [analysis, setAnalysis] = useState<Analysis | null>(null);
+  const [reviewId, setReviewId] = useState<string>();
   const [creditsRemaining, setCreditsRemaining] = useState<number>();
   const [error, setError] = useState<null | { code: string; message: string }>(null);
   const [isOriginalPromptEmpty, setIsOriginalPromptEmpty] = useState(false);
@@ -54,6 +55,7 @@ export function useAnalysisFlow(platform: ActivePlatformAdapter = getActivePlatf
     console.debug('[ProPaar] Review button clicked', { platform: platform.id });
     setError(null);
     setAnalysis(null);
+    setReviewId(undefined);
     setPhase('analyzing');
     runLoadingTimers();
 
@@ -70,6 +72,7 @@ export function useAnalysisFlow(platform: ActivePlatformAdapter = getActivePlatf
       const res = await analyzePrompt(prompt, platform.backendPlatform, controller.signal, [], historyRef.current);
       if (controller.signal.aborted) return;
       setAnalysis(res.analysis);
+      setReviewId(res.meta?.requestId);
       if (res.meta?.creditsRemaining !== undefined) setCreditsRemaining(res.meta.creditsRemaining);
       if (res.analysis.improvedPrompt) {
         historyRef.current.push({ role: 'assistant', content: res.analysis.improvedPrompt });
@@ -110,6 +113,7 @@ export function useAnalysisFlow(platform: ActivePlatformAdapter = getActivePlatf
       const res = await analyzePrompt(promptRef.current, platform.backendPlatform, controller.signal, answers, historyRef.current);
       if (controller.signal.aborted) return;
       setAnalysis(res.analysis);
+      setReviewId(res.meta?.requestId);
       if (res.meta?.creditsRemaining !== undefined) setCreditsRemaining(res.meta.creditsRemaining);
       if (res.analysis.improvedPrompt) {
         historyRef.current.push({ role: 'assistant', content: res.analysis.improvedPrompt });
@@ -155,6 +159,7 @@ export function useAnalysisFlow(platform: ActivePlatformAdapter = getActivePlatf
     phase,
     start,
     analysis,
+    reviewId,
     error,
     retry,
     dismissError,

@@ -96,6 +96,7 @@ export interface PromptAnalysis {
 }
 
 export interface AnalysisMeta {
+  requestId: string;
   creditsRemaining?: number;
   provider: string;
   model: string;

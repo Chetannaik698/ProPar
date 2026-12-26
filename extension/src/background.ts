@@ -61,6 +61,15 @@ interface AnalyzeFailureMessage {
 
 type AnalyzeResponseMessage = AnalyzeSuccessMessage | AnalyzeFailureMessage;
 
+type LearningReason = 'too_long' | 'too_short' | 'missed_requirement' | 'added_details' | 'tone_mismatch' | 'format_mismatch';
+interface LearningFeedbackRequestMessage {
+  type: 'PROPAR_LEARNING_FEEDBACK';
+  requestId: string;
+  rating: 'helpful' | 'needs_work';
+  reason?: LearningReason;
+}
+type LearningFeedbackResponseMessage = { ok: true } | { ok: false; error: string };
+
 interface BackendErrorPayload {
   error?: {
     message?: string;
@@ -76,6 +85,14 @@ function isAnalyzeRequestMessage(message: unknown): message is AnalyzeRequestMes
     (message as { type?: unknown }).type === 'PROPAR_ANALYZE' &&
     typeof (message as { prompt?: unknown }).prompt === 'string'
   );
+}
+
+function isLearningFeedbackRequestMessage(message: unknown): message is LearningFeedbackRequestMessage {
+  if (!isRecord(message) || message['type'] !== 'PROPAR_LEARNING_FEEDBACK') return false;
+  const reasons: LearningReason[] = ['too_long', 'too_short', 'missed_requirement', 'added_details', 'tone_mismatch', 'format_mismatch'];
+  return typeof message['requestId'] === 'string' &&
+    (message['rating'] === 'helpful' || message['rating'] === 'needs_work') &&
+    (message['reason'] === undefined || reasons.includes(message['reason'] as LearningReason));
 }
 
 function hasAnalysisPayload(value: unknown): value is AnalysisResponse {
@@ -124,7 +141,30 @@ chrome.runtime.onInstalled.addListener(() => {
   // Reserved for extension lifecycle migrations. Milestone 1 stores no data.
 });
 
-chrome.runtime.onMessage.addListener((message: unknown, _sender, sendResponse: (response: AnalyzeResponseMessage) => void) => {
+chrome.runtime.onMessage.addListener((message: unknown, _sender, sendResponse: (response: AnalyzeResponseMessage | LearningFeedbackResponseMessage) => void) => {
+  if (isLearningFeedbackRequestMessage(message)) {
+    void fetch(new URL('/api/v1/learning-feedback', API_URL), {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        requestId: message.requestId,
+        rating: message.rating,
+        ...(message.reason ? { reason: message.reason } : {}),
+      }),
+      signal: AbortSignal.timeout(20_000),
+    }).then(async (response) => {
+      if (!response.ok) {
+        const error = await readBackendError(response);
+        sendResponse({ ok: false, error: error.error });
+        return;
+      }
+      sendResponse({ ok: true });
+    }).catch(() => {
+      sendResponse({ ok: false, error: 'ProPaar could not save your feedback. Please try again.' });
+    });
+    return true;
+  }
   if (!isAnalyzeRequestMessage(message)) return false;
 
   const controller = new AbortController();

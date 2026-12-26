@@ -27,6 +27,7 @@ export function AnalysisCard({ onClose, autoAnalyze = false, hasDraft = true, pl
     phase,
     start,
     analysis,
+    reviewId,
     error,
     retry,
     dismissError,
@@ -130,6 +131,8 @@ export function AnalysisCard({ onClose, autoAnalyze = false, hasDraft = true, pl
           <motion.div animate={contentAnimate} initial={contentInitial} key="complete" transition={contentTransition}>
             <ResultsView
               analysis={analysis}
+              reviewId={reviewId}
+              learningEnabled={profile?.styleEnabled === true && ['chatgpt', 'claude', 'gemini'].includes(platform.backendPlatform)}
               onClose={onClose}
               platform={platform}
               isOriginalPromptEmpty={isOriginalPromptEmpty}

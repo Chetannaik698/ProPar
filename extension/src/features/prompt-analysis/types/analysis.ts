@@ -117,6 +117,7 @@ export interface Analysis {
 }
 
 export interface Meta {
+  requestId?: string;
   creditsRemaining?: number;
   provider: string;
   model: string;

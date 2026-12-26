@@ -8,7 +8,7 @@
  */
 
 import mongoose, { Schema, Document } from 'mongoose';
-import { TRAITS, type StyleSample } from '../services/style.service.js';
+import { LEARNING_REASONS, TRAITS, type LearningSample, type StyleSample } from '../services/style.service.js';
 import { ANALYSIS_PLATFORMS, type PlatformId } from '../types/analysis.types.js';
 
 export interface ReviewRecord {
@@ -17,6 +17,9 @@ export interface ReviewRecord {
   expiresAt?: Date;
   completedAt?: Date;
   score?: number;
+  styleTags?: string[];
+  feedbackRating?: 'helpful' | 'needs_work';
+  feedbackReason?: (typeof LEARNING_REASONS)[number];
 }
 
 const reviewSchema = new Schema<ReviewRecord>({
@@ -25,6 +28,16 @@ const reviewSchema = new Schema<ReviewRecord>({
   expiresAt: Date,
   completedAt: Date,
   score: { type: Number, min: 0, max: 100 },
+  styleTags: [{ type: String, enum: TRAITS }],
+  feedbackRating: { type: String, enum: ['helpful', 'needs_work'] },
+  feedbackReason: { type: String, enum: LEARNING_REASONS },
+}, { _id: false });
+
+const learningSampleSchema = new Schema<LearningSample>({
+  rating: { type: String, enum: ['helpful', 'needs_work'], required: true },
+  reason: { type: String, enum: LEARNING_REASONS },
+  platform: { type: String, enum: ANALYSIS_PLATFORMS, required: true },
+  tags: [{ type: String, enum: TRAITS }],
 }, { _id: false });
 
 /**
@@ -39,6 +52,7 @@ export interface IUser extends Document {
   reviews: ReviewRecord[];
   styleVersion?: string | null;
   styleSamples?: StyleSample[];
+  learningSamples?: LearningSample[];
   email: string;
   name: string;
   password?: string;
@@ -63,6 +77,7 @@ const userSchema = new Schema<IUser>(
       type: [new Schema<StyleSample>({ tags: [{ type: String, enum: TRAITS }] }, { _id: false })],
       default: [],
     },
+    learningSamples: { type: [learningSampleSchema], default: [] },
     email: {
       type: String,
       required: true,
