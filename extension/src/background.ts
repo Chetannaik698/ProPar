@@ -1,8 +1,41 @@
 import type { AnalysisResponse, ClarificationAnswer, HistoryItem } from './features/prompt-analysis/types/analysis';
 import type { BackendPlatformId } from './platform/adapters/types';
+import type { AccountState } from './features/account/profile';
 
 const API_URL = __PROPAAR_ANALYSIS_API_URL__;
 const TIMEOUT_MS = 75_000;
+
+async function readProfile(): Promise<AccountState> {
+  try {
+    const response = await fetch(new URL('./auth/me', API_URL), {
+      credentials: 'include',
+      cache: 'no-store',
+      signal: AbortSignal.timeout(25_000),
+    });
+    if (response.status === 401 || response.status === 404) return 'signed-out';
+    if (!response.ok) return 'unavailable';
+    const data = await response.json() as { user?: {
+      name: string; avatarUrl?: string; usage?: { remaining: number; total: number };
+    } };
+    const user = data.user;
+    if (!user?.usage || !Number.isInteger(user.usage.remaining) || !Number.isInteger(user.usage.total)) return 'unavailable';
+    const photo = user.avatarUrl;
+    return {
+      name: user.name,
+      avatarUrl: photo && /^https:\/\/([a-z0-9-]+\.)*googleusercontent\.com\//i.test(photo) ? photo : null,
+      remaining: user.usage.remaining,
+      total: user.usage.total,
+    };
+  } catch {
+    return 'unavailable';
+  }
+}
+
+chrome.runtime.onMessage.addListener((message: unknown, _sender, respond: (profile: AccountState) => void) => {
+  if (typeof message !== 'object' || !message || !('type' in message) || message.type !== 'PROPAR_GET_PROFILE') return false;
+  void readProfile().then(respond);
+  return true;
+});
 
 type AnalyzeFailureCode = 'network' | 'timeout' | 'invalid' | 'unknown' | 'rate_limit' | 'provider';
 
@@ -61,6 +94,7 @@ function simplifyBackendMessage(message: string, providerCode?: string): string 
 }
 
 async function readBackendError(response: Response): Promise<AnalyzeFailureMessage> {
+  if (response.status === 401) return { ok: false, code: 'invalid', error: 'Your session expired. Sign in to ProPaar and reopen the review.' };
   try {
     const payload = (await response.json()) as unknown;
     if (isRecord(payload) && isRecord(payload['error'])) {
@@ -111,13 +145,15 @@ chrome.runtime.onMessage.addListener((message: unknown, _sender, sendResponse: (
     ...(message.history?.length ? { history: message.history } : {}),
   });
 
+  const requestId = crypto.randomUUID();
   const performFetch = async () => {
     let response: Response | null = null;
     for (let attempt = 0; attempt < 3; attempt += 1) {
       try {
         response = await fetch(API_URL, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json', 'X-Request-Id': requestId },
           body: requestBody,
           signal: controller.signal,
         });
@@ -201,7 +237,7 @@ chrome.commands?.onCommand?.addListener((command) => {
 // External listener for ProParUI website health check / status detection
 chrome.runtime.onMessageExternal?.addListener((message: unknown, _sender, sendResponse: (response: unknown) => void) => {
   if (typeof message === 'object' && message !== null && (message as { type?: string }).type === 'PROPAR_PING') {
-    sendResponse({ ok: true, version: '0.1.0', installed: true });
+    sendResponse({ ok: true, version: chrome.runtime.getManifest().version, installed: true });
   }
 });
 

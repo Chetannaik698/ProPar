@@ -89,11 +89,12 @@ export class AnchorPositionManager {
 
       let nextAnchor = this.options.resolveAnchor?.() ?? null;
       let nextContainer = this.options.resolveContainer?.() ?? null;
+      let nextComposer: HTMLElement | null = null;
       console.debug('[ProPaar][Anchor] Options resolution - nextAnchor:', nextAnchor, 'nextContainer:', nextContainer);
 
       // Fallback to platform adapter detection if constructor options did not resolve
       if (!nextAnchor) {
-        const nextComposer = adapter.getComposerCandidates()[0] ?? null;
+        nextComposer = adapter.getComposerCandidates()[0] ?? null;
         console.debug('[ProPaar][Anchor] Fallback check - nextComposer:', nextComposer);
         if (nextComposer) {
           nextAnchor = adapter.getAnchorElement?.(nextComposer) ?? null;
@@ -107,8 +108,8 @@ export class AnchorPositionManager {
 
 
       // Resolve the direct subelement wrapper of the horizontal actions toolbar
-      // Skip for LinkedIn and Gmail — their structures differ and walk-up can cause layout thrashing or misidentification
-      if (nextAnchor && adapter.id !== 'linkedin' && adapter.id !== 'gmail') {
+      // ChatGPT, LinkedIn, and Gmail adapters resolve their own toolbar anchors.
+      if (nextAnchor && adapter.id !== 'chatgpt' && adapter.id !== 'linkedin' && adapter.id !== 'gmail') {
         nextAnchor = this.findToolbarSubelement(nextAnchor);
       }
 
@@ -135,6 +136,8 @@ export class AnchorPositionManager {
 
       if (this.anchor && this.container) {
         this.ensureHost();
+      } else if (adapter.id === 'chatgpt') {
+        this.ensureHost(nextComposer?.getBoundingClientRect() ?? null);
       } else {
         console.debug('[ProPaar][Anchor] Missing anchor or container. Removing host if attached.');
         if (this.hostElement && this.hostElement.parentElement) {
@@ -146,12 +149,7 @@ export class AnchorPositionManager {
     }
   }
 
-  private ensureHost(): void {
-    if (!this.container || !this.anchor) {
-      console.debug('[ProPaar][Anchor] ensureHost skipped due to missing anchor/container');
-      return;
-    }
-
+  private ensureHost(composerRect: DOMRect | null = null): void {
     if (!this.hostElement) {
       console.debug('[ProPaar][Anchor] Creating hostElement element');
       this.hostElement = document.createElement('div');
@@ -210,6 +208,14 @@ export class AnchorPositionManager {
         .propaar-icon:hover {
           background: rgba(125, 125, 125, 0.18) !important;
         }
+        :host([data-propaar-floating]) .propaar-icon {
+          background: #f5f5f5 !important;
+          border: 1px solid #d4d4d4 !important;
+        }
+        :host([data-propaar-floating]) .propaar-icon[data-theme="dark"] {
+          background: #262626 !important;
+          border-color: #555 !important;
+        }
         .propaar-icon:focus-visible {
           outline: 2px solid #0b57d0 !important;
           outline-offset: 2px !important;
@@ -227,6 +233,26 @@ export class AnchorPositionManager {
       this.portalElement = document.createElement('div');
       this.portalElement.id = 'propaar-anchor-portal';
       shadowRoot.append(style, this.portalElement);
+    }
+
+    if (!this.container || !this.anchor) {
+      this.hostElement.setAttribute('data-propaar-floating', '');
+      const left = composerRect ? composerRect.right - 36 : window.innerWidth - 52;
+      const top = composerRect ? composerRect.top - 44 : window.innerHeight - 120;
+      this.hostElement.style.setProperty('position', 'fixed', 'important');
+      this.hostElement.style.setProperty('left', `${Math.max(8, Math.min(left, window.innerWidth - 44))}px`, 'important');
+      this.hostElement.style.setProperty('top', `${Math.max(8, Math.min(top, window.innerHeight - 44))}px`, 'important');
+      this.hostElement.style.setProperty('display', 'inline-flex', 'important');
+      this.hostElement.style.removeProperty('margin-left');
+      this.hostElement.style.removeProperty('margin-right');
+      if (this.hostElement.parentElement !== document.body) document.body.append(this.hostElement);
+      return;
+    }
+
+    if (this.hostElement.hasAttribute('data-propaar-floating')) {
+      this.hostElement.removeAttribute('data-propaar-floating');
+      this.hostElement.style.removeProperty('left');
+      this.hostElement.style.removeProperty('top');
     }
 
     // Unwrap any leftover stack wrappers if present
@@ -272,13 +298,16 @@ export class AnchorPositionManager {
       childList: true,
       subtree: true,
       attributes: true,
-      attributeFilter: ['class', 'style', 'disabled', 'hidden'],
+      attributeFilter: ['class', 'style', 'disabled', 'hidden', 'data-testid', 'aria-label'],
     });
 
     // 2. Element specific observers
     this.resizeObserver = new ResizeObserver(() => this.scheduleSync('resize'));
     this.updateObservers();
 
+    if (getActivePlatformAdapter().id === 'chatgpt') {
+      document.addEventListener('input', this.handleChatGptInput, true);
+    }
     window.addEventListener('resize', this.handleWindowChange, { passive: true });
     window.addEventListener('scroll', this.handleWindowChange, { capture: true, passive: true });
     window.addEventListener('propaar:platform-recover', this.handleWindowChange);
@@ -310,6 +339,7 @@ export class AnchorPositionManager {
     this.intersectionObserver?.disconnect();
     this.intersectionObserver = null;
 
+    document.removeEventListener('input', this.handleChatGptInput, true);
     window.removeEventListener('resize', this.handleWindowChange);
     window.removeEventListener('scroll', this.handleWindowChange, { capture: true });
     window.removeEventListener('propar:platform-recover', this.handleWindowChange);
@@ -333,6 +363,12 @@ export class AnchorPositionManager {
 
   private readonly handleWindowChange = (): void => {
     this.scheduleSync('window');
+  };
+
+  private readonly handleChatGptInput = (event: Event): void => {
+    if (event.target instanceof Node && getActivePlatformAdapter().getComposerCandidates()[0]?.contains(event.target)) {
+      this.scheduleSync('input');
+    }
   };
 
   private scheduleSync(reason: string): void {
@@ -359,10 +395,9 @@ export class AnchorPositionManager {
         adapter.id === 'gmail';
 
       if (isFlowPlatform) {
-        const composerText = adapter.readComposer().trim();
-        const hasText = composerText.length > 0;
+        const showLauncher = adapter.id === 'chatgpt' || adapter.readComposer().trim().length > 0;
 
-        if (!hasText) {
+        if (!showLauncher) {
           this.hostElement.style.setProperty('display', 'none', 'important');
           return;
         }
@@ -425,11 +460,15 @@ export class AnchorPositionManager {
         }
       }
 
-      if (isFlowPlatform) {
+      if (isFlowPlatform && adapter.id !== 'chatgpt') {
         return;
       }
     }
 
+    this.emitPosition();
+  }
+
+  private emitPosition(): void {
     const position = this.getRelativePosition();
     if (position && (this.lastPosition?.top !== position.top || this.lastPosition?.left !== position.left)) {
       this.lastPosition = position;

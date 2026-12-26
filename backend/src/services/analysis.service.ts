@@ -4,6 +4,7 @@ import { aiAnalysisSchema, type AiAnalysis } from '../schemas/ai-response.schema
 import { AiProviderError, type AiProvider, type AiUsage } from '../providers/ai-provider.types.js';
 import type { ClarificationAnswer, HistoryItem, PlatformId, PromptAnalysis } from '../types/analysis.types.js';
 import { ragPipeline, PromptAugmentor } from '../rag/index.js';
+import { shortlistSkills, skillInstructions, skillLabels } from '../skills/router.js';
 
 export interface AnalysisResult {
   analysis: PromptAnalysis;
@@ -47,7 +48,11 @@ export class AnalysisService {
         });
         return [];
       });
-    const augmentedSystemPrompt = PromptAugmentor.augmentSystemPrompt(PROPAR_SYSTEM_PROMPT, retrievedDocs);
+    const candidates = shortlistSkills(prompt, clarificationAnswers, history);
+    const augmentedSystemPrompt = [
+      PromptAugmentor.augmentSystemPrompt(PROPAR_SYSTEM_PROMPT, retrievedDocs),
+      skillInstructions(candidates),
+    ].join('\n\n');
 
     for (let attempt = 1; attempt <= this.maxAttempts; attempt += 1) {
       try {
@@ -74,7 +79,7 @@ export class AnalysisService {
         this.logSuccess(latencyMs, completion.model, completion.usage);
 
         return {
-          analysis: this.toFrontendAnalysis(aiAnalysis),
+          analysis: this.toFrontendAnalysis(aiAnalysis, skillLabels(aiAnalysis.selectedSkills, candidates)),
           provider: this.provider.name,
           model: completion.model,
           ...(completion.usage ? { usage: completion.usage } : {}),
@@ -188,13 +193,9 @@ export class AnalysisService {
   }
 
   private extractJson(content: string): string {
-    const jsonBlockMatch = content.match(/```(?:json)?\s*([\s\S]*?)\s*```/);
-    let candidate = jsonBlockMatch?.[1] ? jsonBlockMatch[1].trim() : content.trim();
-
-    const balancedJson =
-      this.extractFirstBalancedJsonObject(candidate) ?? this.extractFirstBalancedJsonObject(content);
-    if (balancedJson) candidate = balancedJson;
-
+    // The improved prompt itself can contain fenced code with braces. Read
+    // the outer object first so snippets inside JSON strings stay intact.
+    const candidate = this.extractFirstBalancedJsonObject(content) ?? content.trim();
     return this.sanitizeJsonStringLiterals(candidate);
   }
 
@@ -286,8 +287,9 @@ export class AnalysisService {
     return null;
   }
 
-  private toFrontendAnalysis(analysis: AiAnalysis): PromptAnalysis {
+  private toFrontendAnalysis(analysis: AiAnalysis, skills: string[]): PromptAnalysis {
     return {
+      skills,
       goalDiscovery: analysis.goalDiscovery,
       intent: analysis.intent,
       thinkingGap: analysis.thinkingGap,
@@ -310,7 +312,7 @@ export class AnalysisService {
       whatChanged: analysis.whatChanged,
       thinkingScore: analysis.thinkingScore,
       estimatedImprovement: `+${analysis.estimatedImprovement}%`,
-      improvedPrompt: analysis.improvedPrompt,
+      improvedPrompt: analysis.needsClarification ? '' : analysis.improvedPrompt,
       needsClarification: analysis.needsClarification,
       clarificationQuestions: analysis.clarificationQuestions.map((question) => ({
         id: question.id,
@@ -352,7 +354,7 @@ export class AnalysisService {
     }
 
     const answers = clarificationAnswers
-      .map((item) => `- ${item.questionId}: ${item.answer}`)
+      .map((item) => `- ${item.question ?? item.questionId}: ${item.answer}`)
       .join('\n');
 
     if (platform === 'claude') {
@@ -454,18 +456,11 @@ export class AnalysisService {
     }
 
     return [
-      'Platform adapter: ChatGPT (OpenAI Prompt Engineering Standard).',
-      'Use OpenAI Official Interaction & Prompt Engineering Guidelines to analyze and improve this prompt:',
-      '1. Pattern & Model Family Recommendation:',
-      '   - Classify whether the prompt is intended for a Reasoning Model (o-series: o1, o3, o4-mini) or a GPT Model (GPT-4.1, GPT-5).',
-      '   - Select the canonical OpenAI Prompt Pattern (Pattern 1: Structured Developer Message, Pattern 2: Instruction-then-Delimited-Content, Pattern 3: Format-by-Example, Pattern 5: RAG Context, Pattern 6: High-Level Goal Prompt, Pattern 7: Explicit Precise-Instruction, Pattern 8: Agentic Persistence, Pattern 10: Meta-Prompt, Pattern 11: Classification).',
-      '2. improvedPrompt Formatting:',
-      '   - For Reasoning models: Structure with "Goal:", "Constraints:", and "Success criteria:". Omit "think step by step" or process micromanagement. If Markdown is needed, include "Formatting re-enabled" on line 1.',
-      '   - For GPT models: Structure with Markdown headers ("# Identity", "# Instructions", "# Examples", "# Context"). Use XML tags or triple quotes (""") to separate instructions from content.',
-      '   - Eliminate subjective length words ("short", "brief") with concrete numbers ("3 to 5 sentences", "under 150 words").',
-      '   - Pair prohibitions with positive alternative actions ("Refrain from X; do Y instead").',
-      '3. whatChanged Array:',
-      '   - Include explicit OpenAI engineering updates applied, e.g.: "Applied Pattern 1: Structured Developer Message", "Delimited instructions from context with XML tags", "Replaced vague adjectives with measurable constraints", "Formatted for o-series Reasoning Model".',
+      'Platform adapter: ChatGPT.',
+      'Write improvedPrompt as a ready-to-send request. State the objective, include relevant user context and describe a useful result. Match structure to complexity.',
+      'Separate quoted material, code and other inputs from instructions. For ambiguous formats, include a small example or define the expected output.',
+      'Use explicit constraints, evidence requirements and verification steps where useful. Avoid guessing the target model, inventing arbitrary limits or requesting private reasoning.',
+      'Use whatChanged to describe concrete improvements to this request. Omit internal pattern names and model labels.',
     ].join('\n');
   }
 

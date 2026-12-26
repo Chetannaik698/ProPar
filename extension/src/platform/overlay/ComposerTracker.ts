@@ -1,4 +1,4 @@
-import { getActivePlatformAdapter } from '../adapters/registry';
+import { getActivePlatformAdapter, usesReviewBar } from '../adapters/registry';
 import type { ActivePlatformAdapter } from '../adapters/types';
 
 export interface ComposerRect {
@@ -103,7 +103,7 @@ export class ComposerTracker {
       }
     }
 
-    if (this.composer) {
+    if (this.composer && !usesReviewBar(this.adapter.id)) {
       this.sendButton = this.adapter.getPrimaryActionButton(this.composer);
       this.toolbar = this.sendButton?.parentElement ?? null;
     } else {
@@ -113,11 +113,10 @@ export class ComposerTracker {
   }
 
   private startObserving(): void {
-    this.mutationObserver = new MutationObserver(() => {
-      console.debug('[ProPaar][Anchor] Mutation detected');
-      this.scheduleSync();
-    });
+    this.mutationObserver = new MutationObserver(this.scheduleSync);
     this.mutationObserver.observe(document.body, { attributes: true, characterData: true, childList: true, subtree: true });
+    // A textarea's value can change without a DOM mutation.
+    document.addEventListener('input', this.scheduleSync, true);
     window.addEventListener('resize', this.scheduleSync, { passive: true });
     document.addEventListener('scroll', this.scheduleSync, { capture: true, passive: true });
     window.addEventListener('propar:platform-recover', this.scheduleSync);
@@ -126,6 +125,7 @@ export class ComposerTracker {
   private stopObserving(): void {
     this.mutationObserver?.disconnect();
     this.resizeObserver?.disconnect();
+    document.removeEventListener('input', this.scheduleSync, true);
     window.removeEventListener('resize', this.scheduleSync);
     document.removeEventListener('scroll', this.scheduleSync, { capture: true });
     window.removeEventListener('propar:platform-recover', this.scheduleSync);

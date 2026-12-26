@@ -16,6 +16,7 @@ export interface ClarificationQuestion {
 
 export interface ClarificationAnswer {
   questionId: string;
+  question?: string;
   answer: string;
 }
 
@@ -97,6 +98,7 @@ export interface PreFlightSimulation {
 }
 
 export interface Analysis {
+  skills?: string[];
   goalDiscovery?: GoalDiscovery;
   intent: string;
   thinkingGap?: string;
@@ -115,6 +117,7 @@ export interface Analysis {
 }
 
 export interface Meta {
+  creditsRemaining?: number;
   provider: string;
   model: string;
   version: string;

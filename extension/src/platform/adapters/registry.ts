@@ -1,11 +1,14 @@
-import type { PlatformContextAdapter } from './types';
+import type { ActivePlatformAdapter, PlatformContextAdapter, PlatformId } from './types';
 import { PlatformDetector } from './PlatformDetector';
 import { chatGptAdapter } from '../chatgpt/adapter';
 import { geminiAdapter } from '../gemini/adapter';
 import { claudeAdapter } from '../claude/adapter';
 import { linkedinAdapter } from '../linkedin/adapter';
 import { gmailAdapter } from '../gmail/adapter';
-import type { ActivePlatformAdapter } from './types';
+
+export function usesReviewBar(id: PlatformId): boolean {
+  return id === 'chatgpt' || id === 'claude' || id === 'gemini';
+}
 
 export const platformContextAdapters = [
   {

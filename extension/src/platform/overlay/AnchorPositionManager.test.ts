@@ -1,5 +1,9 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AnchorPositionManager } from './AnchorPositionManager';
+import * as registry from '../adapters/registry';
+import { chatGptAdapter } from '../chatgpt/adapter';
+import { geminiAdapter } from '../gemini/adapter';
+import { claudeAdapter } from '../claude/adapter';
 
 class MockResizeObserver {
   observe(): void {}
@@ -52,6 +56,7 @@ describe('AnchorPositionManager', () => {
   });
 
   afterEach(() => {
+    vi.restoreAllMocks();
     document.body.innerHTML = '';
   });
 
@@ -91,14 +96,7 @@ describe('AnchorPositionManager', () => {
   });
 
   it('positions host container in flow before send button for Gemini with proper spacing', () => {
-    const originalLocation = window.location;
-    // Mock the location to match Gemini domain
-    const mockLocation = new URL('https://gemini.google.com/app');
-    Object.defineProperty(window, 'location', {
-      writable: true,
-      configurable: true,
-      value: mockLocation,
-    });
+    vi.spyOn(registry, 'getActivePlatformAdapter').mockReturnValue(geminiAdapter);
 
     const composer = document.createElement('div');
     composer.style.position = 'relative';
@@ -141,22 +139,10 @@ describe('AnchorPositionManager', () => {
 
     cleanup();
 
-    // Restore original location
-    Object.defineProperty(window, 'location', {
-      writable: true,
-      configurable: true,
-      value: originalLocation,
-    });
   });
 
   it('positions host container in flow between microphone and send button for Claude with proper spacing and visibility', () => {
-    const originalLocation = window.location;
-    const mockLocation = new URL('https://claude.ai/chat/123');
-    Object.defineProperty(window, 'location', {
-      writable: true,
-      configurable: true,
-      value: mockLocation,
-    });
+    vi.spyOn(registry, 'getActivePlatformAdapter').mockReturnValue(claudeAdapter);
 
     const composer = document.createElement('div');
     composer.style.position = 'relative';
@@ -202,21 +188,10 @@ describe('AnchorPositionManager', () => {
 
     cleanup();
 
-    Object.defineProperty(window, 'location', {
-      writable: true,
-      configurable: true,
-      value: originalLocation,
-    });
   });
 
   it('hides the Claude host while the composer is empty', () => {
-    const originalLocation = window.location;
-    const mockLocation = new URL('https://claude.ai/chat/empty');
-    Object.defineProperty(window, 'location', {
-      writable: true,
-      configurable: true,
-      value: mockLocation,
-    });
+    vi.spyOn(registry, 'getActivePlatformAdapter').mockReturnValue(claudeAdapter);
 
     const actionRow = document.createElement('div');
     const sendButton = document.createElement('button');
@@ -237,10 +212,110 @@ describe('AnchorPositionManager', () => {
 
     cleanup();
 
-    Object.defineProperty(window, 'location', {
-      writable: true,
-      configurable: true,
-      value: originalLocation,
-    });
+  });
+
+  it('updates the ChatGPT launcher on text input and reattaches when the submit button changes', async () => {
+    vi.spyOn(registry, 'getActivePlatformAdapter').mockReturnValue(chatGptAdapter);
+    document.body.innerHTML = '<form><textarea id="prompt-textarea"></textarea><div class="toolbar"><button id="composer-submit-button" aria-label="Enviar"></button></div></form>';
+    const textarea = document.querySelector('textarea')!;
+    const firstButton = document.querySelector('button')!;
+    markVisible(textarea);
+    markVisible(firstButton);
+    const onChange = vi.fn();
+    const manager = new AnchorPositionManager({ onChange });
+    const cleanup = manager.connect();
+
+    try {
+      const host = manager.getHostElement();
+      expect(host?.nextElementSibling).toBe(firstButton);
+      expect(host?.style.display).toBe('inline-flex');
+
+      onChange.mockClear();
+      textarea.value = 'Review this draft';
+      textarea.dispatchEvent(new InputEvent('input', { bubbles: true }));
+      await vi.waitFor(() => expect(onChange).toHaveBeenCalled());
+      expect(host?.style.display).toBe('inline-flex');
+
+      const replacement = document.createElement('button');
+      replacement.dataset.testid = 'send-button';
+      markVisible(replacement);
+      firstButton.replaceWith(replacement);
+      await vi.waitFor(() => expect(host?.nextElementSibling).toBe(replacement));
+
+      onChange.mockClear();
+      textarea.value = '';
+      textarea.dispatchEvent(new InputEvent('input', { bubbles: true }));
+      await vi.waitFor(() => expect(onChange).toHaveBeenCalled());
+      expect(host?.style.display).toBe('inline-flex');
+    } finally {
+      cleanup();
+    }
+  });
+
+  it('keeps the same ChatGPT launcher mounted when the composer toolbar disappears', async () => {
+    vi.spyOn(registry, 'getActivePlatformAdapter').mockReturnValue(chatGptAdapter);
+    const manager = new AnchorPositionManager();
+    const cleanup = manager.connect();
+
+    try {
+      const host = manager.getHostElement();
+      expect(host?.parentElement).toBe(document.body);
+      expect(host?.style.position).toBe('fixed');
+
+      const form = document.createElement('form');
+      form.innerHTML = '<textarea id="prompt-textarea"></textarea><button id="composer-submit-button"></button>';
+      const editor = form.querySelector('textarea')!;
+      const button = form.querySelector('button')!;
+      markVisible(editor);
+      markVisible(button);
+      document.body.append(form);
+      await vi.waitFor(() => expect(host?.nextElementSibling).toBe(button));
+      expect(host?.style.position).toBe('relative');
+
+      button.remove();
+      await vi.waitFor(() => expect(host?.parentElement).toBe(document.body));
+      expect(host?.style.position).toBe('fixed');
+      expect(document.querySelectorAll('[data-propaar-anchor-host]')).toHaveLength(1);
+    } finally {
+      cleanup();
+    }
+  });
+
+  it.each([true, false])('inserts ProPaar between the microphone and Send when the controls have labels: %s', (labelled) => {
+    vi.spyOn(registry, 'getActivePlatformAdapter').mockReturnValue(chatGptAdapter);
+    document.body.innerHTML = `
+      <main>
+        <button data-testid="send-button">Unrelated action</button>
+        <section data-composer-surface>
+          <form><textarea id="prompt-textarea">Build a library management system</textarea></form>
+          <div id="actions" style="display:flex;align-items:center">
+            <button id="think" type="button">Think</button>
+            <span id="mic-wrap"><button id="mic" type="button" ${labelled ? 'aria-label="Dictate"' : ''}><svg></svg></button></span>
+            <span id="send-wrap"><button id="send" type="button" ${labelled ? 'data-testid="send-button"' : ''}><svg></svg></button></span>
+          </div>
+        </section>
+      </main>
+    `;
+    const positions = {
+      'prompt-textarea': new DOMRect(55, 112, 600, 36),
+      think: new DOMRect(730, 112, 90, 36),
+      mic: new DOMRect(842, 112, 36, 36),
+      send: new DOMRect(894, 108, 44, 44),
+    };
+    for (const [id, rect] of Object.entries(positions)) {
+      document.getElementById(id)!.getBoundingClientRect = () => rect;
+    }
+    const manager = new AnchorPositionManager();
+    const cleanup = manager.connect();
+    try {
+      const host = manager.getHostElement();
+      expect(host?.parentElement?.id).toBe('actions');
+      expect(host?.previousElementSibling?.id).toBe('mic-wrap');
+      expect(host?.nextElementSibling?.id).toBe('send-wrap');
+      expect(host?.style.alignSelf).toBe('center');
+      expect(host?.hasAttribute('data-propaar-floating')).toBe(false);
+    } finally {
+      cleanup();
+    }
   });
 });

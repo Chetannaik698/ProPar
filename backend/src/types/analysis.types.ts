@@ -15,6 +15,7 @@ export type PlatformId = (typeof ANALYSIS_PLATFORMS)[number];
 
 export interface ClarificationAnswer {
   questionId: string;
+  question?: string | undefined;
   answer: string;
 }
 
@@ -77,6 +78,7 @@ export interface BlindSpotItem {
 }
 
 export interface PromptAnalysis {
+  skills: string[];
   goalDiscovery: GoalDiscovery;
   intent: string;
   thinkingGap: string;
@@ -94,6 +96,7 @@ export interface PromptAnalysis {
 }
 
 export interface AnalysisMeta {
+  creditsRemaining?: number;
   provider: string;
   model: string;
   processingTime: string;

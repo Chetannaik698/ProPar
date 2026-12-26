@@ -16,6 +16,7 @@ Return JSON only. Do not include markdown fences, surrounding commentary, or exp
 
 Required JSON shape:
 {
+  "selectedSkills": string[],
   "goalDiscovery": {
     "primaryGoal": { "value": string, "inferredBecause": string },
     "secondaryGoal": { "value": string, "inferredBecause": string },

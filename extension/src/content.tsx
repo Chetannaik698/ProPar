@@ -1,12 +1,12 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { ProPaarExtension } from './app/ProPaarExtension';
-import { platformDetector } from './platform/adapters/registry';
+import { platformDetector, usesReviewBar } from './platform/adapters/registry';
 import styles from './styles/index.css?inline';
 
 function mount(): void {
   // Announce extension presence to host webpage (ProParUI)
-  const announce = () => window.postMessage({ type: 'PROPAR_EXTENSION_INSTALLED', version: '0.1.0' }, window.location.origin);
+  const announce = () => window.postMessage({ type: 'PROPAR_EXTENSION_INSTALLED', version: chrome.runtime.getManifest().version }, window.location.origin);
   announce();
   window.addEventListener('message', (event) => {
     const data: unknown = event.data;
@@ -15,7 +15,8 @@ function mount(): void {
     }
   });
 
-  if (!platformDetector.detect()) return;
+  const platform = platformDetector.detect();
+  if (!platform) return;
 
   if (document.getElementById('propaar-extension-root')) {
     console.debug('[ProPaar] Content script already mounted');
@@ -37,7 +38,12 @@ function mount(): void {
   `;
   document.body.appendChild(rootElement);
 
-  // Inject light DOM styles to ensure the portaled ProPaarIcon button has a transparent background
+  if (!usesReviewBar(platform.id)) addInlineIconStyles();
+
+  mountOverlay(rootElement);
+}
+
+function addInlineIconStyles(): void {
   const globalStyle = document.createElement('style');
   globalStyle.id = 'propaar-extension-global-styles';
   globalStyle.textContent = `
@@ -111,7 +117,9 @@ function mount(): void {
     }
   `;
   document.head.appendChild(globalStyle);
+}
 
+function mountOverlay(rootElement: HTMLElement): void {
   const shadowRoot = rootElement.attachShadow({ mode: 'open' });
 
   // Expose isContentEditable and closest overrides on host element to prevent host page scripts from focus-redirecting keyboard events

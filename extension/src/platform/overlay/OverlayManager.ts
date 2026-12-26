@@ -1,7 +1,7 @@
 import { ComposerTracker, type ComposerRect, type ToolbarRect } from './ComposerTracker';
 import { ThemeManager, type ThemeState } from './ThemeManager';
 import { AnchorPositionManager } from './AnchorPositionManager';
-import { getActivePlatformAdapter } from '../adapters/registry';
+import { getActivePlatformAdapter, usesReviewBar } from '../adapters/registry';
 
 export interface OverlayConfig {
   iconSize: number;
@@ -71,7 +71,10 @@ export class OverlayManager {
     // Start tracking
     this.cleanupTracker = this.tracker.connect();
     this.cleanupTheme = this.theme.connect();
-    this.cleanupAnchor = this.anchorManager.connect();
+    // The review bar lives in the extension overlay and needs no host in the site's toolbar.
+    if (!usesReviewBar(activeAdapter.id)) {
+      this.cleanupAnchor = this.anchorManager.connect();
+    }
 
     // Subscribe to updates
     this.tracker.subscribe((composerRect, toolbarRect) => {

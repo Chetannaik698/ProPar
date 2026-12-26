@@ -3,6 +3,7 @@ import type { BackendPlatformId } from '../../../platform/adapters/types';
 
 const API_URL = __PROPAAR_ANALYSIS_API_URL__;
 const TIMEOUT_MS = 75_000;
+let lastReadyAt: number | undefined;
 
 type AnalysisErrorCode = 'network' | 'timeout' | 'invalid' | 'unknown' | 'rate_limit' | 'provider';
 
@@ -14,12 +15,19 @@ export class AnalysisError extends Error {
   }
 }
 
-const isAbortError = (error: unknown): boolean => {
-  return error instanceof DOMException && error.name === 'AbortError';
-};
-
 const hasAnalysisPayload = (value: unknown): value is AnalysisResponse => {
-  return typeof value === 'object' && value !== null && 'analysis' in value;
+  if (!isRecord(value) || value.success !== true || !isRecord(value.analysis)) return false;
+  const analysis = value.analysis;
+  if (typeof analysis.intent !== 'string' || !Array.isArray(analysis.missingContext) ||
+      !Array.isArray(analysis.hiddenAssumptions) || !Array.isArray(analysis.suggestions)) return false;
+  if (analysis.needsClarification === true) {
+    const questions = analysis.clarificationQuestions;
+    return Array.isArray(questions) && questions.length > 0 && questions.every((q: unknown) =>
+      isRecord(q) && typeof q.id === 'string' && typeof q.question === 'string' &&
+      (q.type === 'text' || (q.type === 'multiple-choice' && Array.isArray(q.options) &&
+        q.options.length >= 2 && q.options.every((option: unknown) => typeof option === 'string'))));
+  }
+  return !analysis.needsClarification && typeof analysis.improvedPrompt === 'string' && !!analysis.improvedPrompt.trim();
 };
 
 const isRecord = (value: unknown): value is Record<string, unknown> => {
@@ -65,15 +73,39 @@ function canUseExtensionMessaging(): boolean {
   return typeof chrome !== 'undefined' && Boolean(chrome.runtime?.id && chrome.runtime.sendMessage);
 }
 
+// A cold start plus generation can exceed Chrome's 30s worker fetch limit.
+// Wake the hosted API from the tab without sending any of the draft.
+async function prepareHostedApi(signal: AbortSignal): Promise<void> {
+  const endpoint = new URL(API_URL);
+  if (endpoint.origin !== 'https://propar-backend.onrender.com' || location.protocol !== 'https:') return;
+  if (lastReadyAt !== undefined && Date.now() - lastReadyAt < 300_000) return;
+  try {
+    const response = await fetch(new URL('/', endpoint), {
+      cache: 'no-store',
+      credentials: 'omit',
+      referrerPolicy: 'no-referrer',
+      signal: AbortSignal.any([signal, AbortSignal.timeout(40_000)]),
+    });
+    if (response.ok) lastReadyAt = Date.now();
+  } catch {
+    // A host page may block this optional check. The worker has host permission.
+    signal.throwIfAborted();
+  }
+}
+
 function sendAnalyzeMessage(
   prompt: string,
   platform: BackendPlatformId,
+  signal: AbortSignal,
   clarificationAnswers?: ClarificationAnswer[],
   history?: HistoryItem[],
 ): Promise<AnalysisResponse> {
   console.debug('[ProPaar] Message sent to background', { platform, promptLength: prompt.length });
 
-  return new Promise((resolve, reject) => {
+  signal.throwIfAborted();
+  return new Promise<AnalysisResponse>((resolve, reject) => {
+    const onAbort = () => reject(new DOMException('Analysis stopped', 'AbortError'));
+    signal.addEventListener('abort', onAbort, { once: true });
     chrome.runtime.sendMessage(
       {
         type: 'PROPAR_ANALYZE',
@@ -84,9 +116,11 @@ function sendAnalyzeMessage(
       },
       (response: BackgroundAnalyzeResponse | undefined) => {
         const runtimeError = chrome.runtime.lastError;
+        signal.removeEventListener('abort', onAbort);
+        if (signal.aborted) return;
         if (runtimeError) {
           console.error('[ProPaar] Background message failed', runtimeError.message);
-          reject(new AnalysisError(runtimeError.message || 'Unable to connect to ProPaar Background.', 'network'));
+          reject(new AnalysisError('ProPaar lost its connection. Retry, or refresh this tab if the problem continues.', 'network'));
           return;
         }
 
@@ -96,9 +130,14 @@ function sendAnalyzeMessage(
           return;
         }
 
-        if (!response.ok || !response.data) {
+        if (!response.ok) {
           console.error('[ProPaar] Background analysis failed', response);
           reject(new AnalysisError(response.error || 'Unable to connect to ProPaar Backend.', response.code ?? 'unknown'));
+          return;
+        }
+
+        if (!hasAnalysisPayload(response.data)) {
+          reject(new AnalysisError('Unexpected server response. Please retry.', 'invalid'));
           return;
         }
 
@@ -119,6 +158,7 @@ async function fetchAnalyzeDirect(
   console.debug('[ProPaar] Backend request started', { platform, promptLength: prompt.length });
   const res = await fetch(API_URL, {
     method: 'POST',
+    credentials: 'include',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       prompt,
@@ -143,7 +183,7 @@ async function fetchAnalyzeDirect(
   }
 
   if (!hasAnalysisPayload(json)) {
-    console.error('[ProPaar] Backend response missing analysis payload', json);
+    console.error('[ProPaar] Backend response missing analysis payload');
     throw new AnalysisError('Unexpected server response.', 'invalid');
   }
 
@@ -161,23 +201,19 @@ export async function analyzePrompt(
   const controller = new AbortController();
   const timeout = window.setTimeout(() => controller.abort(), TIMEOUT_MS);
 
-  const mergedSignal = ((): AbortSignal => {
-    if (!signal) return controller.signal;
-    const composed = new AbortController();
-    const forward = () => composed.abort();
-    signal.addEventListener('abort', forward, { once: true });
-    controller.signal.addEventListener('abort', forward, { once: true });
-    return composed.signal;
-  })();
+  const mergedSignal = signal ? AbortSignal.any([controller.signal, signal]) : controller.signal;
 
   try {
+    mergedSignal.throwIfAborted();
     if (canUseExtensionMessaging()) {
-      return await sendAnalyzeMessage(prompt, platform, clarificationAnswers, history);
+      await prepareHostedApi(mergedSignal);
+      return await sendAnalyzeMessage(prompt, platform, mergedSignal, clarificationAnswers, history);
     }
 
     return await fetchAnalyzeDirect(prompt, platform, mergedSignal, clarificationAnswers, history);
   } catch (err: unknown) {
-    if (isAbortError(err)) {
+    if (signal?.aborted) throw err;
+    if (controller.signal.aborted) {
       console.error('[ProPaar] Backend request timed out');
       throw new AnalysisError('Analysis timed out. Please try again.', 'timeout');
     }

@@ -77,6 +77,7 @@ const blindSpotSchema = z.object({
 });
 
 export const aiAnalysisSchema = z.object({
+  selectedSkills: z.array(z.string()).optional().catch(undefined),
   goalDiscovery: goalDiscoverySchema,
   intent: z.string().trim().min(1),
   thinkingGap: z.string().trim().min(1),

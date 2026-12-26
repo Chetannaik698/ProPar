@@ -1,5 +1,6 @@
 "use client";
 
+import UserAvatar from "@/components/UserAvatar";
 import UserLayout from "@/components/UserLayout";
 import { useAuth } from "@/components/AuthContext";
 import { User, Mail, Shield, ShieldCheck, Clock } from "lucide-react";
@@ -22,9 +23,7 @@ export default function ProfilePage() {
         <div className="rounded-2xl border border-[#E7E9EC] bg-white p-8 shadow-sm space-y-6">
           {/* Avatar Area */}
           <div className="flex items-center gap-5">
-            <div className="flex h-16 w-16 items-center justify-center rounded-full bg-[#EDF1FE] font-display text-2xl font-semibold text-[#2F5DE0] uppercase">
-              {user?.name?.substring(0, 2) || "U"}
-            </div>
+            <UserAvatar user={user} size={64} />
             <div>
               <h2 className="text-[18px] font-semibold text-[#0B0D12]">{user?.name}</h2>
               <p className="text-[13.5px] text-[#8A8F98] mt-0.5">{user?.email}</p>

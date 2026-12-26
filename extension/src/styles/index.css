@@ -29,6 +29,120 @@
 }
 
 /* Overlay Styles */
+.propaar-avatar {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  overflow: hidden;
+  border-radius: 50%;
+  background: #edf1fe;
+  color: #284bb7;
+  box-shadow: 0 0 0 1px #14204415;
+  font-size: 14px;
+  font-weight: 650;
+}
+.propaar-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.propaar-avatar:is(:focus-visible, :hover) { outline: 2px solid #5376ec; outline-offset: 2px; }
+
+.propaar-review-dock {
+  --dock-offset: max(8px, env(safe-area-inset-bottom));
+  --bar-height: 38px;
+  --panel-gap: 10px;
+  position: fixed;
+  inset-inline: 0;
+  bottom: var(--dock-offset);
+  margin-inline: auto;
+  width: min(400px, calc(100vw - 24px));
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: center;
+  gap: var(--panel-gap);
+  pointer-events: none;
+}
+
+.propaar-review-bar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  height: var(--bar-height);
+  padding: 0 9px 0 13px;
+  max-width: 100%;
+  border: 1px solid rgba(15, 23, 42, .13);
+  border-radius: 999px;
+  background: #fff;
+  color: #18181b;
+  font: 600 13px/1 system-ui, sans-serif;
+  letter-spacing: -.012em;
+  white-space: nowrap;
+  box-shadow: 0 2px 5px rgba(15, 23, 42, .08), 0 6px 20px rgba(15, 23, 42, .13);
+  cursor: pointer;
+  pointer-events: auto;
+  transition: transform .16s ease, border-color .16s ease;
+  animation: propaar-bar-enter .2s ease-out;
+}
+
+.propaar-review-bar[data-theme="dark"] {
+  background: #242426;
+  border-color: rgba(255, 255, 255, .19);
+  color: #fafafa;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, .24), 0 6px 22px rgba(0, 0, 0, .26);
+}
+
+.propaar-review-mark {
+  width: 18px;
+  height: 18px;
+}
+
+.propaar-review-bar kbd {
+  margin-inline-start: 3px;
+  padding: 4px 7px;
+  border: 1px solid rgba(128, 128, 128, .18);
+  border-radius: 12px;
+  color: inherit;
+  background: rgba(128, 128, 128, .1);
+  font: 500 11px/1 system-ui, sans-serif;
+  letter-spacing: 0;
+  opacity: .8;
+}
+
+.propaar-review-bar:hover,
+.propaar-review-bar[aria-expanded="true"] {
+  border-color: rgba(128, 128, 128, .55);
+}
+
+.propaar-review-bar:focus-visible {
+  outline: 2px solid #3893ff;
+  outline-offset: 3px;
+}
+
+.propaar-review-bar:active { transform: scale(.98); }
+
+@keyframes propaar-bar-enter {
+  from { opacity: 0; transform: translateY(5px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.propaar-review-dock .propaar-popup {
+  width: 100%;
+  transform-origin: bottom center;
+  border-radius: 20px;
+  max-height: calc(100dvh - var(--dock-offset) - var(--bar-height) - var(--panel-gap) - 12px);
+}
+
+.propaar-review-dock .analysis-shell {
+  max-height: min(760px, calc(100dvh - var(--dock-offset) - var(--bar-height) - var(--panel-gap) - 14px));
+}
+
+.propaar-review-dock .analysis-shell-body {
+  min-height: 0;
+}
+
+@media (max-width: 230px) {
+  .propaar-review-bar kbd { display: none; }
+}
+
 .propaar-icon {
   display: flex;
   align-items: center;
@@ -80,6 +194,7 @@
 .analysis-shell {
   display: flex;
   flex-direction: column;
+  color-scheme: light;
   min-width: min(320px, calc(100vw - 16px));
   max-width: min(380px, calc(100vw - 24px));
   max-height: calc(100vh - 48px);
@@ -209,12 +324,12 @@
 }
 
 .prompt-box::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.2);
+  background: rgba(148, 163, 184, 0.45);
   border-radius: 9999px;
 }
 
 .prompt-box::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.4);
+  background: rgba(100, 116, 139, 0.6);
 }
 
 /* Smooth card transitions & hover elevation */
@@ -478,26 +593,6 @@
 
 [data-theme="dark"] .suggestion-text {
   color: #cbd5e1;
-}
-
-.prompt-box {
-  margin-top: 16px;
-  width: 100%;
-  min-height: 140px;
-  padding: 16px;
-  border-radius: 18px;
-  background: #111827;
-  color: #f8fafc;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;
-  font-size: 13px;
-  line-height: 1.6;
-  white-space: pre-wrap;
-  word-break: break-word;
-  overflow-x: auto;
-}
-
-[data-theme="dark"] .prompt-box {
-  background: #0f0f0f;
 }
 
 .success-toast {
@@ -798,7 +893,7 @@
 }
 
 /* Premium analysis experience */
-.analysis-shell { width: 100%; min-width: 0; max-width: 100%; max-height: min(760px, calc(100vh - 32px)); color: #182230; background: #fbfcfe; border: 1px solid rgba(15, 23, 42, .09); border-radius: 20px; box-shadow: 0 24px 64px rgba(15, 23, 42, .14), 0 2px 8px rgba(15, 23, 42, .05); }
+.analysis-shell { width: 100%; min-width: 0; max-width: 100%; max-height: min(760px, calc(100vh - 32px)); color: #182230; background: #fff; border: 1px solid rgba(15, 23, 42, .09); border-radius: 20px; box-shadow: 0 24px 64px rgba(15, 23, 42, .14), 0 2px 8px rgba(15, 23, 42, .05); }
 .analysis-shell-header { align-items: center; padding: 18px 20px; background: rgba(255,255,255,.88); border-bottom-color: rgba(15,23,42,.07); backdrop-filter: blur(14px); }
 .analysis-shell-title-group { gap: 11px; }
 .analysis-shell-eyebrow { font-size: 13px; line-height: 1; letter-spacing: -.01em; text-transform: none; color: #111827; }
@@ -868,8 +963,23 @@
 .suggestion-text { display: block; margin-top: 3px; color: #748093; font-size: 11px; line-height: 1.5; }
 .suggestion-benefit { display: block; margin-top: 4px; color: #2563eb; font-size: 11px; line-height: 1.45; font-weight: 650; }
 .improved-prompt-card { display: grid; gap: 12px; }
-.prompt-box { min-height: 116px; max-height: 240px; margin: 0; padding: 14px; overflow: auto; color: #dce5f2; background: #111827; border: 1px solid #243044; border-radius: 12px; font-size: 11px; line-height: 1.65; white-space: normal; overflow-wrap: anywhere; }
-.formatted-prompt-heading { margin: 14px 0 7px; color: #fff; font-size: 11px; font-weight: 780; letter-spacing: .04em; text-transform: uppercase; }
+.prompt-box {
+  width: 100%;
+  min-height: 116px;
+  max-height: 240px;
+  margin: 0;
+  padding: 14px;
+  overflow: auto;
+  color: #334155;
+  background: #fff;
+  border: 1px solid #e1e7ef;
+  border-radius: 12px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;
+  font-size: 11px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.formatted-prompt-heading { margin: 14px 0 7px; color: #111827; font-size: 11px; font-weight: 780; letter-spacing: .04em; text-transform: uppercase; }
 .formatted-prompt-heading:first-child { margin-top: 0; }
 .formatted-prompt-paragraph { margin: 0 0 12px; white-space: pre-wrap; }
 .formatted-prompt-section { margin-top: 12px; }

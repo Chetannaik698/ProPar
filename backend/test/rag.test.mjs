@@ -48,6 +48,11 @@ test('routes each platform through the HTTP API and augments the provider reques
   process.env.JWT_SECRET = 'test-secret-for-propar';
   process.env.NODE_ENV = 'test';
   const { createApp } = await import('../dist/app.js');
+  const { signToken } = await import('../dist/utils/jwt.js');
+  const { User } = await import('../dist/models/User.js');
+  const headers = { 'Content-Type': 'application/json', Authorization: 'Bearer ' + signToken('account', 'fixture@example.test') };
+  t.mock.method(User, 'updateOne', async () => ({ modifiedCount: 1 }));
+  t.mock.method(User, 'findOneAndUpdate', async () => ({ reviews: [] }));
   const server = createApp().listen(0, '127.0.0.1');
   t.after(() => new Promise((resolve) => server.close(resolve)));
   await once(server, 'listening');
@@ -63,7 +68,7 @@ test('routes each platform through the HTTP API and augments the provider reques
     suggestions: [],
     thinkingScore: 80,
     estimatedImprovement: 20,
-    improvedPrompt: 'Revise the draft for the specified audience.',
+    improvedPrompt: 'Review this React component:\n```jsx\nfunction App() { return <p />; }\n```',
   };
   const requestBodies = [];
   const httpFetch = globalThis.fetch;
@@ -76,7 +81,7 @@ test('routes each platform through the HTTP API and augments the provider reques
   for (const [platform, prompt] of cases) {
     const response = await httpFetch(endpoint, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers,
       body: JSON.stringify({ platform, prompt }),
     });
     assert.equal(response.status, 200);
@@ -87,4 +92,49 @@ test('routes each platform through the HTTP API and augments the provider reques
     assert.match(request.contents[0].parts[0].text, new RegExp(`Platform adapter: ${platform}`, 'i'));
   }
   assert.equal(requestBodies.length, cases.length);
+
+  output.selectedSkills = ['coding', 'legal'];
+  output.improvedPrompt = 'Review the deletion API for GDPR compliance. Include a regression test and cite applicable rules.';
+  const mixed = await httpFetch(endpoint, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({
+      platform: 'claude',
+      prompt: 'Review my deletion API for SECRET_PROJECT',
+      clarificationAnswers: [
+        { questionId: 'q1', question: 'Which regulation applies?', answer: 'GDPR' },
+      ],
+    }),
+  });
+  assert.equal(mixed.status, 200);
+  const { analysis } = await mixed.json();
+  assert.deepEqual(analysis.skills, ['Coding', 'Legal']);
+  assert.equal(analysis.improvedPrompt, output.improvedPrompt);
+  assert.equal(requestBodies.length, cases.length + 1);
+  const last = requestBodies.at(-1);
+  const system = last.systemInstruction.parts[0].text;
+  assert.match(system, /Retrieved ProPaar Knowledge/);
+  assert.match(system, /\[Coding guide\]/);
+  assert.match(system, /\[Legal guide\]/);
+  assert.doesNotMatch(system, /SECRET_PROJECT|Which regulation applies/);
+  assert.match(last.contents[0].parts[0].text, /Which regulation applies\?\s*:\s*GDPR/);
+  assert.match(last.contents[0].parts[0].text, /Do not ask more questions/);
+
+  // A provider may mistakenly draft a response while requesting clarification.
+  output.selectedSkills = ['legal'];
+  output.needsClarification = true;
+  output.clarificationQuestions = [{
+    id: 'q1', type: 'text', question: 'Where is the property?',
+    reason: 'Identify applicable rules', expectedImprovement: 'Local context', informationGain: 'Jurisdiction',
+  }];
+  const clarification = await httpFetch(endpoint, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ prompt: 'Can I leave my lease early?' }),
+  });
+  assert.equal(clarification.status, 200);
+  const pending = (await clarification.json()).analysis;
+  assert.deepEqual(pending.skills, ['Legal']);
+  assert.equal(pending.needsClarification, true);
+  assert.equal(pending.improvedPrompt, '');
 });

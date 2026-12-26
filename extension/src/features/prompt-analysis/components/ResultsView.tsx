@@ -131,6 +131,9 @@ export function ResultsView({ analysis, onClose, platform, isOriginalPromptEmpty
         <div>
           <p className="results-kicker">Analysis complete</p>
           <h2>{platform.labels.analysisCompleteTitle}</h2>
+          {Array.isArray(analysis.skills) && analysis.skills.length > 0 && (
+            <p className="card-caption">Reviewed with {analysis.skills.join(' and ')}</p>
+          )}
         </div>
       </div>
 

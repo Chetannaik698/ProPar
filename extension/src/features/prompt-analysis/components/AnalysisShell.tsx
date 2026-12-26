@@ -1,51 +1,48 @@
 import { ProPaarMark } from './ProPaarMark';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
+import { dashboardUrl, type Profile } from '../../account/profile';
 import type { ActivePlatformAdapter } from '../../../platform/adapters/types';
 
 interface AnalysisShellProps {
-  isDark?: boolean;
   onClose: () => void;
   children: ReactNode;
   platform: ActivePlatformAdapter;
+  profile: Profile | null;
+  remaining?: number;
 }
 
-export function AnalysisShell({ isDark = false, onClose, children, platform }: AnalysisShellProps) {
+export function AnalysisShell({ onClose, children, platform, profile, remaining = profile?.remaining }: AnalysisShellProps) {
   const title = platform.id === 'linkedin' ? 'Communication Review' : 'Think before you send.';
   const eyebrow = platform.id === 'linkedin' ? 'ProPaar Coach' : 'ProPaar';
 
-  const openDashboard = () => {
-    const dashboardUrl = typeof window !== 'undefined' && window.location.hostname === 'localhost'
-      ? 'http://localhost:3000/dashboard'
-      : 'https://propaar.com/dashboard';
-    window.open(dashboardUrl, '_blank', 'noopener,noreferrer');
-  };
+  const [failedPhoto, setFailedPhoto] = useState<string | null>(null);
 
   return (
     <aside className="analysis-shell" aria-label={`ProPaar ${platform.platformName} ${title}`} role="dialog">
       <header className="analysis-shell-header">
-        <div
+        <a
           className="analysis-shell-title-group"
-          onClick={openDashboard}
-          style={{ cursor: 'pointer' }}
+          href={dashboardUrl}
+          target="_blank"
+          rel="noopener noreferrer"
           title="Open ProPaar Profile & Dashboard"
         >
-          <ProPaarMark className="h-6 w-6 shrink-0" isDark={isDark} />
+          <ProPaarMark className="h-6 w-6 shrink-0" />
           <div>
             <p className="analysis-shell-eyebrow">{eyebrow}</p>
-            <h1 className="analysis-shell-title">{title}</h1>
+            <h1 className="analysis-shell-title">{remaining === undefined ? title : remaining + (remaining === 1 ? ' credit left' : ' credits left')}</h1>
           </div>
-        </div>
+        </a>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-          <button
-            className="icon-button"
-            onClick={openDashboard}
-            aria-label="Open ProPaar Profile & Dashboard"
-            title="Open ProPaar Profile & Dashboard"
-            style={{ fontSize: '13px' }}
-          >
-            👤
-          </button>
+          {profile && (
+            <a className="propaar-avatar" href={dashboardUrl} target="_blank" rel="noopener noreferrer"
+              aria-label="Open ProPaar Profile & Dashboard" title={profile.name + ' · Open dashboard'}>
+              {profile.avatarUrl && failedPhoto !== profile.avatarUrl
+                ? <img src={profile.avatarUrl} referrerPolicy="no-referrer" alt="" onError={() => setFailedPhoto(profile.avatarUrl)} />
+                : profile.name.slice(0, 1).toUpperCase()}
+            </a>
+          )}
           <button className="icon-button" onClick={onClose} aria-label="Close ProPaar">
             <span aria-hidden="true">&times;</span>
           </button>

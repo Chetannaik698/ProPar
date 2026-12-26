@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { ANALYSIS_PLATFORMS } from '../types/analysis.types.js';
 
 const clarificationAnswerSchema = z.object({
+  question: z.string().trim().min(1).max(1000).optional(),
   questionId: z
     .string()
     .trim()

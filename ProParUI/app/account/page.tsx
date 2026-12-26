@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import UserLayout from "@/components/UserLayout";
 import { CreditCard, ShieldAlert, Award } from "lucide-react";
 
@@ -24,14 +25,12 @@ export default function AccountPage() {
             </h2>
             <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between rounded-xl bg-[#F6F7F8] p-5 gap-4">
               <div>
-                <p className="text-[15px] font-bold text-[#0B0D12]">ProPaar Free tier</p>
+                <p className="text-[15px] font-bold text-[#0B0D12]">ProPaar prototype</p>
                 <p className="text-[13px] text-[#8A8F98] mt-0.5">
-                  Access to Chrome Extension and 50 prompt checks monthly.
+                  Includes 10 review credits for your account. Credits do not reset.
                 </p>
               </div>
-              <button className="rounded-xl bg-[#0B0D12] px-4 py-2 text-[13px] font-medium text-white transition-transform hover:scale-[1.02] active:scale-[0.98]">
-                Upgrade to Premium
-              </button>
+              <Link href="/dashboard" className="rounded-xl bg-ink px-4 py-2 text-sm text-white">View usage</Link>
             </div>
           </div>
 

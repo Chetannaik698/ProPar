@@ -7,7 +7,7 @@ import type { AssumptionAnalysisItem, BlindSpotItem, ExpertConsiderationItem, Go
 import type { PlatformLabels } from '../../../platform/adapters/types';
 import { getActivePlatformAdapter } from '../../../platform/adapters/registry';
 
-export function EmptyState({ labels, onStart }: { labels: PlatformLabels; onStart: () => void }) {
+export function EmptyState({ disabled = false, labels, onStart }: { disabled?: boolean; labels: PlatformLabels; onStart: () => void }) {
   return (
     <section className="state-view empty-state">
       <div className="empty-illustration" aria-hidden="true">
@@ -16,7 +16,7 @@ export function EmptyState({ labels, onStart }: { labels: PlatformLabels; onStar
         <div className="empty-prompt-line" />
       </div>
       <div><h2 className="state-title">{labels.emptyTitle}</h2><p className="state-description">{labels.emptyDescription}</p></div>
-      <button className="primary-action" onClick={onStart} type="button">{labels.analyzeAction}</button>
+      <button className="primary-action" onClick={onStart} disabled={disabled} type="button">{labels.analyzeAction}</button>
     </section>
   );
 }

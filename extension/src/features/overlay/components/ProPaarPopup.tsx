@@ -5,22 +5,22 @@ import type { ActivePlatformAdapter } from '../../../platform/adapters/types';
 import type { PopupPosition } from '../../../platform/overlay/OverlayManager';
 
 interface ProPaarPopupProps {
-  isDark?: boolean;
   isOpen: boolean;
   onClose: () => void;
-  position: PopupPosition | null;
+  position: PopupPosition | 'above-bar' | null;
   autoAnalyze?: boolean;
+  hasDraft?: boolean;
   onMeasure?: (height: number) => void;
   platform: ActivePlatformAdapter;
 }
 
-export function ProPaarPopup({ isDark = false, isOpen, onClose, position, autoAnalyze = false, onMeasure, platform }: ProPaarPopupProps) {
+export function ProPaarPopup({ isOpen, onClose, position, autoAnalyze = false, hasDraft = true, onMeasure, platform }: ProPaarPopupProps) {
   const reduceMotion = useReducedMotion();
   const elRef = useRef<HTMLDivElement | null>(null);
   const lastMeasuredHeightRef = useRef(0);
 
   useEffect(() => {
-    if (!isOpen) {
+    if (!isOpen || !onMeasure) {
       lastMeasuredHeightRef.current = 0;
       return;
     }
@@ -28,7 +28,7 @@ export function ProPaarPopup({ isDark = false, isOpen, onClose, position, autoAn
     let raf: number | null = null;
     const measure = () => {
       const height = elRef.current?.offsetHeight ?? 0;
-      if (!onMeasure || height <= 0 || Math.abs(height - lastMeasuredHeightRef.current) < 4) {
+      if (height <= 0 || Math.abs(height - lastMeasuredHeightRef.current) < 4) {
         return;
       }
 
@@ -61,6 +61,18 @@ export function ProPaarPopup({ isDark = false, isOpen, onClose, position, autoAn
     };
   }, [isOpen, onMeasure]);
 
+  const aboveBar = position === 'above-bar';
+  useEffect(() => {
+    if (!isOpen || !aboveBar) return;
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.isComposing) return;
+      event.stopPropagation();
+      onClose();
+    };
+    document.addEventListener('keydown', handleEscape, true);
+    return () => document.removeEventListener('keydown', handleEscape, true);
+  }, [aboveBar, isOpen, onClose]);
+
   if (!position) return null;
 
   return (
@@ -73,9 +85,9 @@ export function ProPaarPopup({ isDark = false, isOpen, onClose, position, autoAn
             scale: reduceMotion ? 1 : 1,
             y: reduceMotion ? 0 : 0,
           }}
-          aria-modal="false"
+          id="propaar-popup"
           className="propaar-popup"
-          data-theme={isDark ? 'dark' : 'light'}
+          data-theme="light"
           exit={{
             opacity: 0,
             scale: reduceMotion ? 1 : 0.98,
@@ -86,7 +98,7 @@ export function ProPaarPopup({ isDark = false, isOpen, onClose, position, autoAn
             scale: reduceMotion ? 1 : 0.98,
             y: reduceMotion ? 0 : 8,
           }}
-          style={{
+          style={aboveBar ? undefined : {
             position: 'absolute',
             top: position.top ?? 'auto',
             bottom: position.bottom ?? 'auto',
@@ -102,7 +114,7 @@ export function ProPaarPopup({ isDark = false, isOpen, onClose, position, autoAn
         >
           <AnalysisCard
             autoAnalyze={autoAnalyze}
-            isDark={isDark}
+            hasDraft={hasDraft}
             onClose={onClose}
             platform={platform}
           />

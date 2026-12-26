@@ -133,7 +133,7 @@ export default function PrivacyPage() {
                     <div className="rounded-lg border border-line bg-mist/30 p-3">
                       <span className="font-semibold text-ink block mb-1">Session History</span>
                       <p className="text-ink-soft leading-snug">
-                        Analysis session history is kept transiently in memory during an active session and resets when closed.
+                        ProPaar keeps the platform, completion time, score and a review identifier on your account to track credit use. This history excludes draft text and clarification answers.
                       </p>
                     </div>
                     <div className="rounded-lg border border-line bg-mist/30 p-3">

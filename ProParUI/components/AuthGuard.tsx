@@ -16,13 +16,13 @@ interface AuthGuardProps {
  */
 export default function AuthGuard({ children, fallback }: AuthGuardProps) {
   const router = useRouter();
-  const { user, loading } = useAuth();
+  const { user, loading, error, refreshUser } = useAuth();
 
   useEffect(() => {
-    if (!loading && !user) {
-      router.replace("/auth/login");
+    if (!loading && !user && !error) {
+      router.replace("/auth/login?redirect=" + encodeURIComponent(window.location.pathname));
     }
-  }, [user, loading, router]);
+  }, [user, loading, router, error]);
 
   if (loading) {
     return (
@@ -32,6 +32,12 @@ export default function AuthGuard({ children, fallback }: AuthGuardProps) {
         </div>
       )
     );
+  }
+
+  if (!user && error) {
+    return <div role="alert" className="grid min-h-screen place-content-center gap-4 text-center">
+      {error}<button className="text-accent" onClick={refreshUser}>Try again</button>
+    </div>;
   }
 
   if (!user) {

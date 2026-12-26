@@ -21,5 +21,5 @@ export function redirectAfterAuth(redirect: string | null, navigate: (path: stri
     }
   }
 
-  navigate("/");
+  navigate("/dashboard");
 }

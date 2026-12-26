@@ -11,6 +11,7 @@ export function useAnalysisFlow(platform: ActivePlatformAdapter = getActivePlatf
   const [phase, setPhase] = useState<AnalysisPhase>('idle');
   const [completedStepCount, setCompletedStepCount] = useState(0);
   const [analysis, setAnalysis] = useState<Analysis | null>(null);
+  const [creditsRemaining, setCreditsRemaining] = useState<number>();
   const [error, setError] = useState<null | { code: string; message: string }>(null);
   const [isOriginalPromptEmpty, setIsOriginalPromptEmpty] = useState(false);
   const timersRef = useRef<number[]>([]);
@@ -23,8 +24,6 @@ export function useAnalysisFlow(platform: ActivePlatformAdapter = getActivePlatf
     timersRef.current = [];
   }, []);
 
-  useEffect(() => clearTimers, [clearTimers]);
-
   const clearInFlight = useCallback(() => {
     if (inFlightRef.current) {
       inFlightRef.current.abort();
@@ -32,10 +31,16 @@ export function useAnalysisFlow(platform: ActivePlatformAdapter = getActivePlatf
     }
   }, []);
 
+  useEffect(() => () => {
+    clearTimers();
+    clearInFlight();
+  }, [clearTimers, clearInFlight]);
+
   const runLoadingTimers = useCallback(() => {
     clearTimers();
     setCompletedStepCount(0);
-    analysisSteps.forEach((_, index) => {
+    // Keep the final step pending until the response actually arrives.
+    analysisSteps.slice(0, -1).forEach((_, index) => {
       const timer = window.setTimeout(() => {
         setCompletedStepCount(index + 1);
       }, STEP_INTERVAL_MS * (index + 1));
@@ -44,27 +49,25 @@ export function useAnalysisFlow(platform: ActivePlatformAdapter = getActivePlatf
   }, [clearTimers]);
 
   const start = useCallback(async (customPrompt?: string) => {
-    if (phase === 'analyzing') return;
+    if (inFlightRef.current) return;
     console.debug('[ProPaar] Review button clicked', { platform: platform.id });
-    clearInFlight();
     setError(null);
     setAnalysis(null);
     setPhase('analyzing');
     runLoadingTimers();
 
-    const prompt = customPrompt !== undefined ? customPrompt : platform.readComposer();
-    promptRef.current = prompt;
-    setIsOriginalPromptEmpty(prompt.trim().length === 0);
-    console.debug('[ProPaar] Editor text length', { platform: platform.id, length: prompt.length });
-
-    historyRef.current = [{ role: 'user', content: prompt }];
-
     const controller = new AbortController();
     inFlightRef.current = controller;
 
     try {
+      const prompt = customPrompt ?? platform.readComposer();
+      promptRef.current = prompt;
+      setIsOriginalPromptEmpty(prompt.trim().length === 0);
+      historyRef.current = [{ role: 'user', content: prompt }];
       const res = await analyzePrompt(prompt, platform.backendPlatform, controller.signal, [], historyRef.current);
+      if (controller.signal.aborted) return;
       setAnalysis(res.analysis);
+      if (res.meta?.creditsRemaining !== undefined) setCreditsRemaining(res.meta.creditsRemaining);
       if (res.analysis.improvedPrompt) {
         historyRef.current.push({ role: 'assistant', content: res.analysis.improvedPrompt });
       }
@@ -75,6 +78,7 @@ export function useAnalysisFlow(platform: ActivePlatformAdapter = getActivePlatf
       setPhase(res.analysis.needsClarification ? 'clarifying' : 'complete');
       console.debug('[ProPaar] Render completed', { platform: platform.id, phase: res.analysis.needsClarification ? 'clarifying' : 'complete' });
     } catch (err: unknown) {
+      if (controller.signal.aborted) return;
       console.error('[ProPaar] AI analysis failed; showing error instead of fallback analysis', err);
 
       clearTimers();
@@ -86,26 +90,24 @@ export function useAnalysisFlow(platform: ActivePlatformAdapter = getActivePlatf
         setError({ code: 'unknown', message: 'Unexpected error' });
       }
     } finally {
-      inFlightRef.current = null;
+      if (inFlightRef.current === controller) inFlightRef.current = null;
     }
-  }, [clearInFlight, clearTimers, phase, platform, runLoadingTimers]);
+  }, [clearTimers, platform, runLoadingTimers]);
 
   const submitClarifications = useCallback(async (answers: ClarificationAnswer[]) => {
-    if (phase === 'analyzing') return;
-    clearInFlight();
+    if (inFlightRef.current) return;
     setError(null);
     setPhase('analyzing');
     runLoadingTimers();
-
-    const formattedAnswers = answers.map((a) => `${a.questionId}: ${a.answer}`).join('\n');
-    historyRef.current.push({ role: 'user', content: `Clarification answers:\n${formattedAnswers}` });
 
     const controller = new AbortController();
     inFlightRef.current = controller;
 
     try {
       const res = await analyzePrompt(promptRef.current, platform.backendPlatform, controller.signal, answers, historyRef.current);
+      if (controller.signal.aborted) return;
       setAnalysis(res.analysis);
+      if (res.meta?.creditsRemaining !== undefined) setCreditsRemaining(res.meta.creditsRemaining);
       if (res.analysis.improvedPrompt) {
         historyRef.current.push({ role: 'assistant', content: res.analysis.improvedPrompt });
       }
@@ -113,6 +115,7 @@ export function useAnalysisFlow(platform: ActivePlatformAdapter = getActivePlatf
       setCompletedStepCount(analysisSteps.length);
       setPhase(res.analysis.needsClarification ? 'clarifying' : 'complete');
     } catch (err: unknown) {
+      if (controller.signal.aborted) return;
       clearTimers();
       setCompletedStepCount(0);
       setPhase('clarifying');
@@ -122,13 +125,13 @@ export function useAnalysisFlow(platform: ActivePlatformAdapter = getActivePlatf
         setError({ code: 'unknown', message: 'Unexpected error' });
       }
     } finally {
-      inFlightRef.current = null;
+      if (inFlightRef.current === controller) inFlightRef.current = null;
     }
-  }, [clearInFlight, clearTimers, phase, platform, runLoadingTimers]);
+  }, [clearTimers, platform, runLoadingTimers]);
 
   const retry = useCallback(() => {
     setError(null);
-    void start(promptRef.current);
+    void start(promptRef.current || undefined);
   }, [start]);
 
   const dismissError = useCallback(() => {
@@ -144,6 +147,7 @@ export function useAnalysisFlow(platform: ActivePlatformAdapter = getActivePlatf
   }, [clearInFlight, clearTimers]);
 
   return {
+    creditsRemaining,
     completedStepCount,
     phase,
     start,

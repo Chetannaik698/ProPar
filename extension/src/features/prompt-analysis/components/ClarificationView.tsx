@@ -26,6 +26,7 @@ export function ClarificationView({ errorMessage, questions, onSubmit }: Clarifi
     onSubmit(
       questions.map((question) => ({
         questionId: question.id,
+        question: question.question,
         answer: (answers[question.id] ?? '').trim(),
       })),
     );
@@ -35,6 +36,7 @@ export function ClarificationView({ errorMessage, questions, onSubmit }: Clarifi
     onSubmit(
       questions.map((question) => ({
         questionId: question.id,
+        question: question.question,
         answer: 'Use reasonable assumptions and clear placeholders where needed.',
       })),
     );

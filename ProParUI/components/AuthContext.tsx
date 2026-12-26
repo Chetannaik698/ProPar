@@ -1,11 +1,12 @@
 "use client";
 
-import React, { createContext, useContext, useEffect, useState } from "react";
-import { AuthUser, fetchCurrentUser, isAuthenticated, logout as apiLogout, setLoggedIn } from "@/lib/auth";
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { AuthUser, fetchCurrentUser, logout as apiLogout, setLoggedIn } from "@/lib/auth";
 
 interface AuthContextType {
   user: AuthUser | null;
   loading: boolean;
+  error: string | null;
   login: (user: AuthUser) => void;
   logout: () => void;
   refreshUser: () => Promise<void>;
@@ -16,42 +17,48 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const generation = useRef(0);
 
-  const refreshUser = async () => {
+  const refreshUser = useCallback(async () => {
+    const request = ++generation.current;
     try {
-      if (isAuthenticated()) {
-        const u = await fetchCurrentUser();
-        setUser(u);
-        if (!u) {
-          setLoggedIn(false);
-        }
-      } else {
-        setUser(null);
-      }
+      const current = await fetchCurrentUser();
+      if (request !== generation.current) return;
+      setUser(current);
+      setError(null);
     } catch {
-      setUser(null);
-      setLoggedIn(false);
+      if (request === generation.current) setError("Couldn’t update your account. Check your connection and try again.");
     } finally {
-      setLoading(false);
+      if (request === generation.current) setLoading(false);
     }
-  };
-
-  useEffect(() => {
-    refreshUser();
   }, []);
 
+  useEffect(() => {
+    void refreshUser();
+    const sync = (event: StorageEvent) => {
+      if (!event.key || event.key === "propar_logged_in" || event.key === "propar_token") void refreshUser();
+    };
+    window.addEventListener("storage", sync);
+    return () => window.removeEventListener("storage", sync);
+  }, [refreshUser]);
+
   const login = (u: AuthUser) => {
+    generation.current++;
     setLoggedIn(true);
     setUser(u);
+    setError(null);
+    setLoading(false);
   };
 
   const logout = () => {
+    generation.current++;
     setUser(null);
     apiLogout();
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, logout, refreshUser }}>
+    <AuthContext.Provider value={{ user, loading, error, login, logout, refreshUser }}>
       {children}
     </AuthContext.Provider>
   );
@@ -59,8 +66,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
 export function useAuth() {
   const context = useContext(AuthContext);
-  if (!context) {
-    throw new Error("useAuth must be used within an AuthProvider");
-  }
+  if (!context) throw new Error("useAuth must be used within an AuthProvider");
   return context;
 }

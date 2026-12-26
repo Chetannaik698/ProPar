@@ -54,7 +54,18 @@ export const removeToken = (): void => {
 // User Types
 // ============================================
 
+export type ReviewPlatform = "chatgpt" | "claude" | "gemini" | "gmail" | "linkedin";
+
+export interface Usage {
+  total: number;
+  remaining: number;
+  used: number;
+  averageScore: number | null;
+  activity: { completedAt: string; platform: ReviewPlatform; score: number }[];
+}
+
 export interface AuthUser {
+  usage?: Usage;
   id: string;
   email: string;
   name: string;
@@ -320,7 +331,8 @@ export const microsoftLogin = async (accessToken: string): Promise<AuthResponse>
  * Get current authenticated user session
  */
 export const fetchCurrentUser = async (): Promise<AuthUser | null> => {
-  if (!isAuthenticated()) return null;
+  // A dashboard opened by Chrome may have a valid API cookie before local sign-in state exists.
+  if (!isAuthenticated() && !window.location.pathname.startsWith("/dashboard")) return null;
 
   try {
     const token = getToken();
@@ -332,18 +344,21 @@ export const fetchCurrentUser = async (): Promise<AuthUser | null> => {
     const res = await fetch(`${API_BASE}/api/v1/auth/me`, {
       method: "GET",
       headers,
+      cache: "no-store",
       credentials: "include",
     });
 
-    if (!res.ok) {
-      setLoggedIn(false);
+    if (res.status === 401 || res.status === 404) {
+      removeToken();
       return null;
     }
+    if (!res.ok) throw new Error("Failed to refresh account");
 
     const data = await res.json();
+    setLoggedIn(true);
     return data.user;
   } catch {
-    return null;
+    throw new Error("Could not reach ProPaar. Check your connection and retry.");
   }
 };
 

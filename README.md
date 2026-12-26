@@ -2,6 +2,21 @@
 
 ProPaar is an AI thinking partner that helps people think better before they send. It reviews prompts, emails, LinkedIn posts, and professional writing to surface missing context, hidden assumptions, and blind spots.
 
+ProPaar automatically selects up to two [domain skills](backend/SKILLS.md) for each review. The extension shows the skills used above the final draft.
+
+On ChatGPT, Claude, and Gemini, type or paste a prompt to reveal the ProPaar bar at the bottom center of the page. Click **Review prompt** or press **Alt+P** to open the review above the bar. Press **Esc** to close the review. Clearing the draft hides the bar. Gmail and LinkedIn keep their inline ProPaar icons.
+
+## Prototype accounts
+
+Each signed-in account has 10 credits shared across all five platforms and all installations. One completed review or regeneration uses one credit. Clarification questions and failed requests leave the balance unchanged. There is no daily or monthly reset. The dashboard shows completed reviews, their timestamps, platforms and scores. The account record excludes prompt and answer text.
+
+1. Configure the backend with a persistent MongoDB database, `JWT_SECRET`, an AI provider, `GOOGLE_CLIENT_ID` and `FRONTEND_URL`. Use `NODE_ENV=production` on HTTPS deployments. Keep backend secrets on the server.
+2. Point the website's `NEXT_PUBLIC_API_URL` at the same API origin used by the extension. Match `NEXT_PUBLIC_GOOGLE_CLIENT_ID` to the backend Google client and register the website origin in Google OAuth. For local builds use `http://localhost:5000` for the API and `http://localhost:3000` for the website.
+3. Build the extension with `VITE_WEBSITE_URL` set to the website origin if different from `https://propaar.netlify.app`. The local build defaults to `http://localhost:3000`. Use the same Chrome profile to sign in and install the extension. The worker uses the API's HttpOnly session cookie. If Chrome blocks cross-site cookies for the website and API, allow them for the ProPaar site or host the site and API on the same site.
+4. Release the API and website with the new extension. The extension expects usage data in `GET /api/v1/auth/me`. Older extension versions do not send a session with review requests. Test the release with a separate account and check that the dashboard balance matches the Chrome popup.
+
+The analysis endpoint requires a valid login cookie or bearer token, JSON and an optional UUID in `X-Request-Id`. Retries must keep the same ID. Requests with no session return 401. An exhausted account returns 403 with code `CREDITS_EXHAUSTED`.
+
 ## 🌐 Live Production Links
 
 - **Web App (ProParUI)**: [https://propaar.netlify.app](https://propaar.netlify.app)

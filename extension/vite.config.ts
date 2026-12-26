@@ -8,7 +8,13 @@ const productionApi = 'https://propar-backend.onrender.com/api/v1/analyze';
 const localApi = 'http://localhost:5000/api/v1/analyze';
 
 export default defineConfig(({ mode }) => {
-  const configuredApi = loadEnv(mode, __dirname, 'VITE_').VITE_API_URL;
+  const settings = loadEnv(mode, __dirname, 'VITE_');
+  const configuredApi = settings.VITE_API_URL;
+  const website = new URL(settings.VITE_WEBSITE_URL || (mode === 'local-api'
+    ? 'http://localhost:3000' : 'https://propaar.netlify.app'));
+  if (website.protocol !== 'https:' && website.hostname !== 'localhost') {
+    throw new Error('VITE_WEBSITE_URL must use HTTPS or localhost');
+  }
   const apiUrl = configuredApi || (mode === 'local-api' ? localApi : productionApi);
   const endpoint = new URL(apiUrl);
   if (endpoint.protocol !== 'https:' && endpoint.protocol !== 'http:') {
@@ -28,7 +34,10 @@ export default defineConfig(({ mode }) => {
         });
       },
     }],
-    define: { __PROPAAR_ANALYSIS_API_URL__: JSON.stringify(apiUrl) },
+    define: {
+      __PROPAAR_ANALYSIS_API_URL__: JSON.stringify(apiUrl),
+      __PROPAAR_WEBSITE_URL__: JSON.stringify(website.origin),
+    },
     publicDir: 'public',
     build: {
       emptyOutDir: true,
@@ -36,6 +45,7 @@ export default defineConfig(({ mode }) => {
       rollupOptions: {
         input: {
           background: resolve(__dirname, 'src/background.ts'),
+          account: resolve(__dirname, 'src/account.ts'),
           content: resolve(__dirname, 'src/content.tsx'),
         },
         output: {

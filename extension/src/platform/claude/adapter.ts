@@ -27,7 +27,11 @@ const SEND_BUTTON_SELECTORS = [
 function queryComposerCandidates(): HTMLElement[] {
   return uniqueVisibleElements(
     CLAUDE_COMPOSER_SELECTORS.flatMap((selector) => Array.from(document.querySelectorAll<HTMLElement>(selector))),
-  );
+  ).filter((element) => {
+    if (!isVisibleElement(element)) return false;
+    if (element instanceof HTMLTextAreaElement) return !element.disabled && !element.readOnly;
+    return element.getAttribute('contenteditable') === 'true' || element.getAttribute('contenteditable') === 'plaintext-only';
+  });
 }
 
 function collectButtons(scope: ParentNode, selectors: readonly string[]): HTMLElement[] {

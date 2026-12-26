@@ -13,7 +13,7 @@ import helmet from 'helmet';
 import cors from 'cors';
 import morgan from 'morgan';
 
-import { isDevelopment } from './config/env.js';
+import { env, isDevelopment } from './config/env.js';
 import { notFound } from './middleware/notFound.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { apiRouter } from './routes/index.js';
@@ -21,13 +21,9 @@ import { apiRouter } from './routes/index.js';
 const DEFAULT_ALLOWED_ORIGINS = [
   'https://propaar.netlify.app',
   'https://propar.netlify.app',
-  'https://chatgpt.com',
-  'https://gemini.google.com',
-  'https://gemini.googleusercontent.com',
-  'https://claude.ai',
-  'https://mail.google.com',
-  'https://www.linkedin.com',
-  'https://linkedin.com',
+  'https://propaar.com',
+  'https://www.propaar.com',
+  env.FRONTEND_URL,
 ];
 
 const EXTENSION_ORIGIN_PATTERN = /^chrome-extension:\/\/[a-z]{32}$/;

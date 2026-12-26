@@ -50,7 +50,9 @@ function queryComposerCandidates(): HTMLElement[] {
     Array.from(document.querySelectorAll<HTMLElement>(selector)),
   );
 
-  return uniqueVisibleElements(activeElement ? [activeElement, ...matches] : matches).filter(isEditableComposer);
+  // Focus alone can also identify Gemini's chat search field or a settings input.
+  const candidates = activeElement && matches.includes(activeElement) ? [activeElement, ...matches] : matches;
+  return uniqueVisibleElements(candidates).filter(isEditableComposer);
 }
 
 function collectButtons(scope: ParentNode, selectors: readonly string[]): HTMLElement[] {

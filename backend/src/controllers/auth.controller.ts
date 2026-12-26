@@ -21,6 +21,7 @@ import {
 } from '../utils/email.js';
 import { hashPassword, verifyPassword } from '../utils/hash.js';
 import { env } from '../config/env.js';
+import { summarizeUsage } from '../services/credits.service.js';
 
 /**
  * Google OAuth client (created lazily if GOOGLE_CLIENT_ID is set)
@@ -32,6 +33,14 @@ const googleClient = env.GOOGLE_CLIENT_ID
 // ============================================
 // Helper: Find or create user
 // ============================================
+
+function setSessionCookie(res: Response, token: string) {
+  const secure = env.NODE_ENV === 'production';
+  res.cookie('token', token, {
+    httpOnly: true, secure, sameSite: secure ? 'none' : 'lax', path: '/',
+    maxAge: token ? 7 * 24 * 60 * 60 * 1000 : 0,
+  });
+}
 
 interface SocialProfile {
   email: string;
@@ -52,7 +61,8 @@ const findOrCreateUser = async (profile: SocialProfile) => {
   if (user) {
     // Update last login and potentially provider info
     user.lastLoginAt = new Date();
-    if (profile.avatarUrl && !user.avatarUrl) {
+    if (profile.provider === 'google') user.isEmailVerified = true;
+    if (profile.avatarUrl && (profile.provider === 'google' || !user.avatarUrl)) {
       user.avatarUrl = profile.avatarUrl;
     }
     if (profile.name && user.name === user.email) {
@@ -66,6 +76,7 @@ const findOrCreateUser = async (profile: SocialProfile) => {
       avatarUrl: profile.avatarUrl || null,
       provider: profile.provider,
       providerId: profile.providerId,
+      isEmailVerified: profile.provider === 'google' || profile.provider === 'email',
     });
   }
 
@@ -170,6 +181,7 @@ export const verifyMagicLink = async (req: Request, res: Response): Promise<void
 
     // Sign JWT
     const jwt = signToken(user._id.toString(), user.email);
+    setSessionCookie(res, jwt);
 
     res.json({
       token: jwt,
@@ -179,6 +191,7 @@ export const verifyMagicLink = async (req: Request, res: Response): Promise<void
         name: user.name,
         avatarUrl: user.avatarUrl,
         provider: user.provider,
+        usage: summarizeUsage(user.reviews),
       },
     });
   } catch (error) {
@@ -219,7 +232,7 @@ export const googleAuth = async (req: Request, res: Response): Promise<void> => 
     });
 
     const payload = ticket.getPayload();
-    if (!payload || !payload.email) {
+    if (!payload?.email || !payload.email_verified) {
       res.status(400).json({ error: 'Invalid Google token' });
       return;
     }
@@ -233,10 +246,7 @@ export const googleAuth = async (req: Request, res: Response): Promise<void> => 
     });
 
     const jwt = signToken(user._id.toString(), user.email);
-
-    // Set secure HttpOnly cookie (SameSite=None; Secure for cross-site Netlify/Render deployment)
-    const cookieFlags = env.NODE_ENV === 'production' ? 'Secure; SameSite=None;' : 'SameSite=Lax;';
-    res.setHeader('Set-Cookie', `token=${jwt}; HttpOnly; ${cookieFlags} Path=/; Max-Age=${7 * 24 * 60 * 60}`);
+    setSessionCookie(res, jwt);
 
     res.json({
       token: jwt,
@@ -246,6 +256,7 @@ export const googleAuth = async (req: Request, res: Response): Promise<void> => 
         name: user.name,
         avatarUrl: user.avatarUrl,
         provider: user.provider,
+        usage: summarizeUsage(user.reviews),
       },
     });
   } catch (error) {
@@ -305,10 +316,7 @@ export const appleAuth = async (req: Request, res: Response): Promise<void> => {
     });
 
     const jwt = signToken(user._id.toString(), user.email);
-
-    // Set secure HttpOnly cookie
-    const secureFlag = env.NODE_ENV === 'production' ? 'Secure;' : '';
-    res.setHeader('Set-Cookie', `token=${jwt}; HttpOnly; ${secureFlag} SameSite=Lax; Path=/; Max-Age=${7 * 24 * 60 * 60}`);
+    setSessionCookie(res, jwt);
 
     res.json({
       token: jwt,
@@ -318,6 +326,7 @@ export const appleAuth = async (req: Request, res: Response): Promise<void> => {
         name: user.name,
         avatarUrl: user.avatarUrl,
         provider: user.provider,
+        usage: summarizeUsage(user.reviews),
       },
     });
   } catch (error) {
@@ -383,10 +392,7 @@ export const microsoftAuth = async (req: Request, res: Response): Promise<void> 
     });
 
     const jwt = signToken(user._id.toString(), user.email);
-
-    // Set secure HttpOnly cookie
-    const secureFlag = env.NODE_ENV === 'production' ? 'Secure;' : '';
-    res.setHeader('Set-Cookie', `token=${jwt}; HttpOnly; ${secureFlag} SameSite=Lax; Path=/; Max-Age=${7 * 24 * 60 * 60}`);
+    setSessionCookie(res, jwt);
 
     res.json({
       token: jwt,
@@ -396,6 +402,7 @@ export const microsoftAuth = async (req: Request, res: Response): Promise<void> 
         name: user.name,
         avatarUrl: user.avatarUrl,
         provider: user.provider,
+        usage: summarizeUsage(user.reviews),
       },
     });
   } catch (error) {
@@ -427,6 +434,7 @@ export const getMe = async (req: Request, res: Response): Promise<void> => {
       return;
     }
 
+    res.set('Cache-Control', 'no-store');
     res.json({
       user: {
         id: user._id,
@@ -435,6 +443,8 @@ export const getMe = async (req: Request, res: Response): Promise<void> => {
         avatarUrl: user.avatarUrl,
         provider: user.provider,
         createdAt: user.createdAt,
+        isEmailVerified: user.isEmailVerified,
+        usage: summarizeUsage(user.reviews),
       },
     });
   } catch (error) {
@@ -618,10 +628,7 @@ export const login = async (req: Request, res: Response): Promise<void> => {
 
     // Sign JWT
     const jwt = signToken(user._id.toString(), user.email);
-
-    // Set secure HttpOnly cookie (SameSite=None; Secure for cross-site Netlify/Render deployment)
-    const cookieFlags = env.NODE_ENV === 'production' ? 'Secure; SameSite=None;' : 'SameSite=Lax;';
-    res.setHeader('Set-Cookie', `token=${jwt}; HttpOnly; ${cookieFlags} Path=/; Max-Age=${7 * 24 * 60 * 60}`);
+    setSessionCookie(res, jwt);
 
     res.json({
       token: jwt,
@@ -631,6 +638,7 @@ export const login = async (req: Request, res: Response): Promise<void> => {
         name: user.name,
         avatarUrl: user.avatarUrl,
         provider: user.provider,
+        usage: summarizeUsage(user.reviews),
         isEmailVerified: user.isEmailVerified,
       },
     });
@@ -674,10 +682,7 @@ export const verifyEmail = async (req: Request, res: Response): Promise<void> =>
 
     // Issue JWT
     const jwt = signToken(user._id.toString(), user.email);
-
-    // Set secure cookie
-    const secureFlag = env.NODE_ENV === 'production' ? 'Secure;' : '';
-    res.setHeader('Set-Cookie', `token=${jwt}; HttpOnly; ${secureFlag} SameSite=Lax; Path=/; Max-Age=${7 * 24 * 60 * 60}`);
+    setSessionCookie(res, jwt);
 
     res.json({
       token: jwt,
@@ -687,6 +692,7 @@ export const verifyEmail = async (req: Request, res: Response): Promise<void> =>
         name: user.name,
         avatarUrl: user.avatarUrl,
         provider: user.provider,
+        usage: summarizeUsage(user.reviews),
         isEmailVerified: true,
       },
     });
@@ -786,8 +792,7 @@ export const resetPassword = async (req: Request, res: Response): Promise<void> 
     await user.save();
 
     // Clear session cookies for security
-    const secureFlag = env.NODE_ENV === 'production' ? 'Secure;' : '';
-    res.setHeader('Set-Cookie', `token=; HttpOnly; ${secureFlag} SameSite=Lax; Path=/; Max-Age=0`);
+    setSessionCookie(res, '');
 
     res.json({ message: 'Password has been reset successfully. Please log in.' });
   } catch (error) {
@@ -802,8 +807,7 @@ export const resetPassword = async (req: Request, res: Response): Promise<void> 
  */
 export const logout = async (_req: Request, res: Response): Promise<void> => {
   try {
-    const secureFlag = env.NODE_ENV === 'production' ? 'Secure;' : '';
-    res.setHeader('Set-Cookie', `token=; HttpOnly; ${secureFlag} SameSite=Lax; Path=/; Max-Age=0`);
+    setSessionCookie(res, '');
     res.json({ message: 'Logged out successfully' });
   } catch (error) {
     console.error('Error in logout:', error);

@@ -2,9 +2,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ProPaarIcon } from '../features/overlay/components/ProPaarIcon';
 import { ProPaarPopup } from '../features/overlay/components/ProPaarPopup';
+import { ReviewBar } from '../features/overlay/components/ReviewBar';
 import { OverlayManager, type PopupPosition } from '../platform/overlay/OverlayManager';
-import { getActivePlatformAdapter } from '../platform/adapters/registry';
-import type { ActivePlatformAdapter } from '../platform/adapters/types';
+import { getActivePlatformAdapter, usesReviewBar } from '../platform/adapters/registry';
 
 type IconPosition = { top: number; left: number };
 
@@ -31,64 +31,56 @@ function isSamePopupPosition(first: PopupPosition | null, second: PopupPosition 
 }
 
 export function ProPaarExtension() {
-  const overlay = useRef(new OverlayManager());
+  const [manager] = useState(() => new OverlayManager());
+  const platform = getActivePlatformAdapter();
+  const showBar = usesReviewBar(platform.id);
   const popupHeightRef = useRef(0);
-  const [isMounted, setIsMounted] = useState(false);
   const [isPopupOpen, setIsPopupOpen] = useState(false);
   const [iconPosition, setIconPosition] = useState<IconPosition | null>(null);
   const [popupPosition, setPopupPosition] = useState<PopupPosition | null>(null);
-  const [autoAnalyze, setAutoAnalyze] = useState(false);
   const [isDark, setIsDark] = useState(false);
-  const [platform, setPlatform] = useState<ActivePlatformAdapter>(() => getActivePlatformAdapter());
   const [portalElement, setPortalElement] = useState<HTMLElement | null>(null);
   const [hasPromptText, setHasPromptText] = useState(false);
 
+  const closePopup = useCallback(() => {
+    setIsPopupOpen(false);
+    popupHeightRef.current = 0;
+  }, []);
+
+  const syncDraft = useCallback(() => {
+    const hasDraft = platform.readComposer().trim().length > 0;
+    setHasPromptText(hasDraft);
+    if (!hasDraft) {
+      closePopup();
+      setPopupPosition(null);
+    }
+    return hasDraft;
+  }, [platform, closePopup]);
+
+  const toggleReview = useCallback(() => {
+    if (!syncDraft()) return;
+    popupHeightRef.current = 0;
+    setIsPopupOpen((open) => !open);
+  }, [syncDraft]);
+
   useEffect(() => {
-    const manager = overlay.current;
     manager.mount();
-    setIsMounted(true);
-
-    const updatePositions = () => {
-      const portal = manager.getPortalElement();
-      setPortalElement((previous) => (previous === portal ? previous : portal));
-      const iconPos = manager.getIconPosition();
-      setIconPosition((previous) => (isSameIconPosition(previous, iconPos) ? previous : iconPos));
-
-      const activePlatform = getActivePlatformAdapter();
-      setPlatform((previous) => (previous.id === activePlatform.id ? previous : activePlatform));
-      const nextHasPromptText = activePlatform.readComposer().trim().length > 0;
-      setHasPromptText((previous) => (previous === nextHasPromptText ? previous : nextHasPromptText));
-
-      if (!nextHasPromptText) {
-        setIsPopupOpen(false);
-        setAutoAnalyze(false);
-        setPopupPosition(null);
-        popupHeightRef.current = 0;
+    const update = () => {
+      if (!showBar) {
+        setPortalElement(manager.getPortalElement());
+        const iconPos = manager.getIconPosition();
+        setIconPosition((previous) => (isSameIconPosition(previous, iconPos) ? previous : iconPos));
       }
+      setIsDark(manager.getThemeState().isDark);
+      syncDraft();
     };
 
-    updatePositions();
-
-    const unsubscribe = manager.subscribeToUpdates(() => {
-      updatePositions();
-      const nextIsDark = manager.getThemeState().isDark;
-      setIsDark((previous) => (previous === nextIsDark ? previous : nextIsDark));
-    });
+    update();
+    const unsubscribe = manager.subscribeToUpdates(update);
 
     const handleMessage = (msg: unknown) => {
-      if (typeof msg === 'object' && msg !== null && (msg as { type?: string }).type === 'PROPAR_TOGGLE_POPUP') {
-        const activePlatform = getActivePlatformAdapter();
-        const promptExists = activePlatform.readComposer().trim().length > 0;
-        setHasPromptText(promptExists);
-
-        if (!promptExists) {
-          setIsPopupOpen(false);
-          setAutoAnalyze(false);
-          return;
-        }
-
-        setIsPopupOpen((prev) => !prev);
-        setAutoAnalyze(true);
+      if (typeof msg === 'object' && msg !== null && 'type' in msg && msg.type === 'PROPAR_TOGGLE_POPUP') {
+        toggleReview();
       }
     };
 
@@ -103,71 +95,47 @@ export function ProPaarExtension() {
       unsubscribe();
       manager.unmount();
     };
-  }, []);
-
-  useEffect(() => {
-    const hostEl = document.getElementById('propaar-extension-root');
-    if (hostEl) {
-      hostEl.setAttribute('data-theme', isDark ? 'dark' : 'light');
-    }
-  }, [isDark]);
+  }, [manager, showBar, syncDraft, toggleReview]);
 
   useEffect(() => {
     if (isPopupOpen && iconPosition) {
       const estimatedPopupHeight = Math.min(window.innerHeight * 0.8, 520);
       const effectiveHeight = popupHeightRef.current || estimatedPopupHeight;
-      const popupPos = overlay.current.getPopupPosition(iconPosition.top, iconPosition.left, effectiveHeight);
+      const popupPos = manager.getPopupPosition(iconPosition.top, iconPosition.left, effectiveHeight);
       setPopupPosition((previous) => (isSamePopupPosition(previous, popupPos) ? previous : popupPos));
     }
-  }, [isPopupOpen, iconPosition]);
+  }, [manager, isPopupOpen, iconPosition]);
 
   const handlePopupMeasure = useCallback((height: number) => {
     if (!iconPosition || !isPopupOpen || height <= 0) return;
     if (Math.abs(height - popupHeightRef.current) < 4) return;
 
     popupHeightRef.current = height;
-    const nextPosition = overlay.current.getPopupPosition(iconPosition.top, iconPosition.left, height);
+    const nextPosition = manager.getPopupPosition(iconPosition.top, iconPosition.left, height);
     setPopupPosition((previous) => (isSamePopupPosition(previous, nextPosition) ? previous : nextPosition));
-  }, [iconPosition, isPopupOpen]);
+  }, [manager, iconPosition, isPopupOpen]);
 
-  const handleIconClick = () => {
-    if (!iconPosition || !hasPromptText) return;
+  if (!hasPromptText) return null;
 
-    const activePlatform = getActivePlatformAdapter();
-    const promptLength = activePlatform.readComposer().trim().length;
-    setPlatform(activePlatform);
-    setHasPromptText(promptLength > 0);
+  const popup = (
+    <ProPaarPopup
+      isOpen={isPopupOpen}
+      onClose={closePopup}
+      position={showBar ? 'above-bar' : popupPosition}
+      platform={platform}
+      autoAnalyze
+      onMeasure={showBar ? undefined : handlePopupMeasure}
+    />
+  );
 
-    if (promptLength === 0) {
-      setIsPopupOpen(false);
-      setAutoAnalyze(false);
-      popupHeightRef.current = 0;
-      return;
-    }
-
-    if (!isPopupOpen) {
-      const estimatedPopupHeight = Math.min(window.innerHeight * 0.8, 520);
-      popupHeightRef.current = estimatedPopupHeight;
-      const popupPos = overlay.current.getPopupPosition(iconPosition.top, iconPosition.left, estimatedPopupHeight);
-      setPopupPosition((previous) => (isSamePopupPosition(previous, popupPos) ? previous : popupPos));
-      setIsPopupOpen(true);
-      console.debug('[ProPaar] Review icon clicked', { platform: activePlatform.id, promptLength });
-      setAutoAnalyze(true);
-      return;
-    }
-
-    setIsPopupOpen(false);
-    setAutoAnalyze(false);
-    popupHeightRef.current = 0;
-  };
-
-  const handleClosePopup = () => {
-    setIsPopupOpen(false);
-    setAutoAnalyze(false);
-    popupHeightRef.current = 0;
-  };
-
-  if (!isMounted) return null;
+  if (showBar) {
+    return (
+      <div className="propaar-review-dock">
+        <ReviewBar isDark={isDark} isOpen={isPopupOpen} onClick={toggleReview} />
+        {popup}
+      </div>
+    );
+  }
 
   if (!portalElement) return null;
 
@@ -176,21 +144,14 @@ export function ProPaarExtension() {
       {createPortal(
         <ProPaarIcon
           isDark={isDark}
+          isOpen={isPopupOpen}
           isVisible={hasPromptText}
-          onClick={handleIconClick}
+          onClick={toggleReview}
           position={iconPosition}
         />,
         portalElement,
       )}
-      <ProPaarPopup
-        isOpen={isPopupOpen}
-        isDark={isDark}
-        onClose={handleClosePopup}
-        position={popupPosition}
-        platform={platform}
-        autoAnalyze={autoAnalyze}
-        onMeasure={handlePopupMeasure}
-      />
+      {popup}
     </>
   );
 }

@@ -8,6 +8,23 @@
  */
 
 import mongoose, { Schema, Document } from 'mongoose';
+import { ANALYSIS_PLATFORMS, type PlatformId } from '../types/analysis.types.js';
+
+export interface ReviewRecord {
+  requestId: string;
+  platform: PlatformId;
+  expiresAt?: Date;
+  completedAt?: Date;
+  score?: number;
+}
+
+const reviewSchema = new Schema<ReviewRecord>({
+  requestId: { type: String, required: true },
+  platform: { type: String, enum: ANALYSIS_PLATFORMS, required: true },
+  expiresAt: Date,
+  completedAt: Date,
+  score: { type: Number, min: 0, max: 100 },
+}, { _id: false });
 
 /**
  * Auth provider types
@@ -18,6 +35,7 @@ export type AuthProvider = 'google' | 'apple' | 'microsoft' | 'email';
  * User document interface
  */
 export interface IUser extends Document {
+  reviews: ReviewRecord[];
   email: string;
   name: string;
   password?: string;
@@ -36,6 +54,7 @@ export interface IUser extends Document {
 
 const userSchema = new Schema<IUser>(
   {
+    reviews: { type: [reviewSchema], default: [] },
     email: {
       type: String,
       required: true,

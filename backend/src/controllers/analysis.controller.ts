@@ -1,4 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
+import { randomUUID } from 'node:crypto';
+import { z } from 'zod';
+import { completeReview, releaseReview, reserveReview } from '../services/credits.service.js';
 import { analysisRequestSchema } from '../schemas/analysis.schema.js';
 import { AnalysisService, AnalysisServiceError } from '../services/analysis.service.js';
 import { createAiProvider } from '../providers/factory.js';
@@ -24,14 +27,26 @@ export const analyzePrompt = async (req: Request, res: Response, next: NextFunct
     return next(new AppError(message, 400, true, 'VALIDATION_ERROR'));
   }
 
+  if (!req.user) return next(new AppError('Sign in to ProPaar.', 401, true, 'AUTH_REQUIRED'));
+  const userId = req.user.userId;
+  const id = z.string().uuid().safeParse(req.get('X-Request-Id') ?? randomUUID());
+  if (!id.success) return next(new AppError('Invalid request ID.', 400, true, 'VALIDATION_ERROR'));
+  const requestId = id.data;
   const startTime = process.hrtime();
+  let reserved = false;
   try {
+    await reserveReview(userId, requestId, parseResult.data.platform);
+    reserved = true;
     const result = await analysisService.analyze(
       parseResult.data.prompt,
       parseResult.data.platform,
       parseResult.data.clarificationAnswers ?? [],
       parseResult.data.history ?? []
     );
+    const creditsRemaining = result.analysis.needsClarification
+      ? await releaseReview(userId, requestId)
+      : await completeReview(userId, requestId, result.analysis.thinkingScore);
+    reserved = false;
     const [seconds, nanoseconds] = process.hrtime(startTime);
     const processingTime = `${Math.round(seconds * 1000 + nanoseconds / 1_000_000)}ms`;
 
@@ -39,6 +54,7 @@ export const analyzePrompt = async (req: Request, res: Response, next: NextFunct
       success: true,
       analysis: result.analysis,
       meta: {
+        ...(typeof creditsRemaining === 'number' ? { creditsRemaining } : {}),
         provider: result.provider,
         model: result.model,
         processingTime,
@@ -48,10 +64,13 @@ export const analyzePrompt = async (req: Request, res: Response, next: NextFunct
 
     res.status(200).json(response);
   } catch (error) {
+    if (reserved) await releaseReview(userId, requestId);
+    if (error instanceof AppError) return next(error);
     if (error instanceof AnalysisServiceError) {
       return next(new AppError(error.message, error.statusCode, true, error.code));
     }
 
+    console.error('Review failed', { errorType: error instanceof Error ? error.name : 'unknown' });
     return next(
       new AppError(
         'Unable to analyze the prompt right now. Please try again.',
