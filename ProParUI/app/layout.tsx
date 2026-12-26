@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Fraunces, Inter, IBM_Plex_Mono } from "next/font/google";
 import "./globals.css";
 import { AuthProvider } from "@/components/AuthContext";
+import HelpAssistant from "@/components/HelpAssistant";
 
 const fraunces = Fraunces({
   subsets: ["latin"],
@@ -90,6 +91,7 @@ export default function RootLayout({
             Skip to content
           </a>
           {children}
+          <HelpAssistant />
         </AuthProvider>
       </body>
     </html>

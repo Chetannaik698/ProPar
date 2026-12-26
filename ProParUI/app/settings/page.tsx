@@ -1,96 +1,60 @@
 "use client";
 
-import UserLayout from "@/components/UserLayout";
 import { useState } from "react";
-import { Sliders, Bell, Sparkles } from "lucide-react";
+import { BrainCircuit, CircleCheck, LoaderCircle, RotateCcw, Sparkles } from "lucide-react";
+import UserLayout from "@/components/UserLayout";
+import { useAuth } from "@/components/AuthContext";
+import { productApi } from "@/lib/product-api";
 
 export default function SettingsPage() {
-  const [tone, setTone] = useState("professional");
-  const [realtime, setRealtime] = useState(true);
-  const [notify, setNotify] = useState(false);
+  const { user, refreshUser } = useAuth();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const learnedStyle = user?.style;
+
+  async function updateStyle(action: "enable" | "disable" | "reset") {
+    setBusy(true);
+    setError("");
+    try {
+      await productApi("/style", { method: "PUT", body: JSON.stringify({ action }) });
+      await refreshUser();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not update your writing style setting.");
+    } finally {
+      setBusy(false);
+    }
+  }
 
   return (
     <UserLayout>
-      <div className="space-y-8">
+      <div className="space-y-7">
         <div>
-          <h1 className="font-display text-3xl font-medium tracking-tight text-[#0B0D12]">
-            Preferences & <span className="italic">Settings</span>
-          </h1>
-          <p className="text-[15px] text-[#8A8F98] mt-1">
-            Configure your AI partner tone, extension scans, and privacy features.
-          </p>
+          <p className="mb-2 text-[11px] font-semibold uppercase tracking-[.16em] text-[#4966c8]">Your account</p>
+          <h1 className="font-display text-3xl font-medium tracking-tight text-[#0B0D12]">Settings</h1>
+          <p className="mt-1 text-[14px] text-[#788398]">Choose whether ProPar should learn the writing style you tend to use.</p>
         </div>
 
-        <div className="rounded-2xl border border-[#E7E9EC] bg-white p-8 shadow-sm space-y-8">
-          {/* Tone Section */}
-          <div className="space-y-4">
-            <h2 className="text-[16px] font-semibold text-[#0B0D12] flex items-center gap-2">
-              <Sparkles size={16} className="text-[#2F5DE0]" /> Writing Style & Persona
-            </h2>
-            <div className="grid gap-3 sm:grid-cols-3">
-              {[
-                { id: "professional", label: "Professional", desc: "For work and outreach" },
-                { id: "casual", label: "Casual", desc: "For friendly conversation" },
-                { id: "creative", label: "Creative", desc: "For engaging posts" },
-              ].map((style) => (
-                <button
-                  key={style.id}
-                  onClick={() => setTone(style.id)}
-                  className={`text-left rounded-xl border p-4 transition-all focus:outline-none ${
-                    tone === style.id
-                      ? "border-[#0B0D12] bg-[#FAFBFC]"
-                      : "border-[#E7E9EC] hover:border-[#D1D5DB]"
-                  }`}
-                >
-                  <p className="text-[14px] font-semibold text-[#0B0D12]">{style.label}</p>
-                  <p className="text-[12px] text-[#8A8F98] mt-0.5">{style.desc}</p>
-                </button>
-              ))}
+        <section className="rounded-2xl border border-[#E7E9EC] bg-white p-5 shadow-sm sm:p-7" aria-labelledby="style-title">
+          <div className="flex flex-wrap items-start justify-between gap-5">
+            <div className="max-w-2xl">
+              <h2 id="style-title" className="flex items-center gap-2 text-[16px] font-semibold text-[#0B0D12]"><BrainCircuit size={18} className="text-[#2F5DE0]" /> Learn my writing style</h2>
+              <p className="mt-2 text-[13px] leading-relaxed text-[#737d8e]">With this on, ProPar keeps a few style tags from up to six completed reviews and uses repeated preferences in later reviews. Your draft text is not saved for this feature. What you ask for in the current prompt always takes priority.</p>
+              {learnedStyle?.enabled && <p className="mt-3 flex items-start gap-2 text-[12px] leading-relaxed text-[#52617a]"><Sparkles size={14} className="mt-0.5 shrink-0 text-[#4966c8]" />{learnedStyle.samples} recent review{learnedStyle.samples === 1 ? "" : "s"} learned{learnedStyle.traits.length ? `: ${learnedStyle.traits.join(", ")}` : ". Repeated style preferences will appear as you use ProPar."}</p>}
+              {error && <p className="mt-3 text-[12px] text-red-600" role="alert">{error}</p>}
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              {learnedStyle?.enabled && <button type="button" disabled={busy} onClick={() => void updateStyle("reset")} className="inline-flex items-center gap-1.5 rounded-xl border border-[#e1e5ed] px-3 py-2.5 text-xs font-medium text-[#556176] transition hover:bg-[#f8f9fb] disabled:opacity-50"><RotateCcw size={13} /> Reset style</button>}
+              <button type="button" disabled={busy} onClick={() => void updateStyle(learnedStyle?.enabled ? "disable" : "enable")} className={`inline-flex min-w-[112px] items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-xs font-semibold text-white transition disabled:opacity-50 ${learnedStyle?.enabled ? "bg-[#52617a] hover:bg-[#3d4a60]" : "bg-[#172746] hover:bg-[#263e6c]"}`}>
+                {busy ? <LoaderCircle size={14} className="animate-spin" /> : learnedStyle?.enabled ? <CircleCheck size={14} /> : null}
+                {learnedStyle?.enabled ? "Turn off" : "Turn on"}
+              </button>
             </div>
           </div>
-
-          {/* Extension Settings */}
-          <div className="border-t border-[#E7E9EC] pt-6 space-y-4">
-            <h2 className="text-[16px] font-semibold text-[#0B0D12] flex items-center gap-2">
-              <Sliders size={16} className="text-[#2F5DE0]" /> Scan Settings
-            </h2>
-            <div className="flex items-center justify-between py-2">
-              <div>
-                <p className="text-[14.5px] font-medium text-[#0B0D12]">Real-time feedback</p>
-                <p className="text-[12.5px] text-[#8A8F98] mt-0.5">
-                  Analyze prompts live as you type in ChatGPT composer.
-                </p>
-              </div>
-              <input
-                type="checkbox"
-                checked={realtime}
-                onChange={(e) => setRealtime(e.target.checked)}
-                className="h-5 w-10 cursor-pointer rounded-full bg-[#E7E9EC] border-transparent accent-[#0B0D12]"
-              />
-            </div>
+          <div className="mt-6 rounded-xl bg-[#f7f8fb] px-4 py-3.5">
+            <p className="text-[12px] font-semibold text-[#35435d]">Use ProPar while you write</p>
+            <p className="mt-1 text-[12px] leading-relaxed text-[#778398]">On ChatGPT, Claude, and Gemini, type a draft, then select <b>Review prompt</b> or press <kbd className="rounded border border-[#dce2ed] bg-white px-1.5 py-0.5 font-mono text-[10px]">Alt+P</kbd>. Your message is not sent until you send it from the AI site.</p>
           </div>
-
-          {/* Notifications */}
-          <div className="border-t border-[#E7E9EC] pt-6 space-y-4">
-            <h2 className="text-[16px] font-semibold text-[#0B0D12] flex items-center gap-2">
-              <Bell size={16} className="text-[#2F5DE0]" /> Notifications
-            </h2>
-            <div className="flex items-center justify-between py-2">
-              <div>
-                <p className="text-[14.5px] font-medium text-[#0B0D12]">Email notifications</p>
-                <p className="text-[12.5px] text-[#8A8F98] mt-0.5">
-                  Receive weekly analytics reports and productivity updates.
-                </p>
-              </div>
-              <input
-                type="checkbox"
-                checked={notify}
-                onChange={(e) => setNotify(e.target.checked)}
-                className="h-5 w-10 cursor-pointer rounded-full bg-[#E7E9EC] border-transparent accent-[#0B0D12]"
-              />
-            </div>
-          </div>
-        </div>
+        </section>
       </div>
     </UserLayout>
   );

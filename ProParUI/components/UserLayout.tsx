@@ -4,7 +4,7 @@ import React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import UserAvatar from "./UserAvatar";
-import { LayoutDashboard, User as UserIcon, Settings, ShieldCheck, LogOut } from "lucide-react";
+import { LayoutDashboard, User as UserIcon, Settings, ShieldCheck, LogOut, BarChart3 } from "lucide-react";
 import { useAuth } from "@/components/AuthContext";
 import AuthGuard from "@/components/AuthGuard";
 import Logo from "@/components/Logo";
@@ -19,6 +19,7 @@ const NAV_ITEMS = [
 export default function UserLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const { user, logout } = useAuth();
+  const navItems = user?.owner ? [...NAV_ITEMS, { label: "Owner analytics", href: "/owner", icon: BarChart3 }] : NAV_ITEMS;
 
   return (
     <AuthGuard>
@@ -34,7 +35,7 @@ export default function UserLayout({ children }: { children: React.ReactNode }) 
 
               {/* Navigation */}
               <nav className="space-y-1">
-                {NAV_ITEMS.map((item) => {
+                {navItems.map((item) => {
                   const isActive = pathname === item.href;
                   return (
                     <Link
@@ -88,7 +89,7 @@ export default function UserLayout({ children }: { children: React.ReactNode }) 
             </button>
           </header>
           <nav className="flex justify-around border-b border-line bg-white px-2 py-3 text-[13px] md:hidden">
-            {NAV_ITEMS.map(item => <Link key={item.href} href={item.href} className={pathname === item.href ? "font-semibold text-accent" : "text-ink-soft"}>{item.label}</Link>)}
+            {navItems.map(item => <Link key={item.href} href={item.href} className={pathname === item.href ? "font-semibold text-accent" : "text-ink-soft"}>{item.label}</Link>)}
           </nav>
 
           {/* Main Content Area */}

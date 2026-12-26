@@ -5,7 +5,7 @@ export const analysisSteps = [
   'Improving structure',
 ] as const;
 
-export const prototypeAnalysis = {
+export const sampleAnalysis = {
   intent: 'Build a Gym Website',
   missingContext: [
     'Target audience',

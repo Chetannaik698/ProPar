@@ -125,6 +125,14 @@ export default function Navbar() {
                         Dashboard & Analytics
                       </a>
 
+                      {user.owner && <a
+                        href="/owner"
+                        className="flex items-center gap-2.5 rounded-xl px-3.5 py-2 text-[13.5px] font-medium text-ink transition-colors hover:bg-mist"
+                      >
+                        <LayoutDashboard size={15} className="text-accent" />
+                        Owner analytics
+                      </a>}
+
                       {isInstalled ? (
                         <div className="mt-1 rounded-xl bg-green-50/80 p-2.5 border border-green-100">
                           <div className="flex items-center gap-1.5 text-[12px] font-semibold text-green-800">

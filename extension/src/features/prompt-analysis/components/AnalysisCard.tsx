@@ -61,7 +61,7 @@ export function AnalysisCard({ onClose, autoAnalyze = false, hasDraft = true, pl
               <p className="state-description">
                 {signedOut ? 'Sign in on the ProPaar website in this Chrome profile. Then return here to review your draft.'
                   : unavailable ? 'We couldn’t check your balance. Your draft hasn’t been sent.'
-                  : 'Your prototype reviews are complete. See your prompt scores and activity in the dashboard.'}
+                  : 'Your review credits are used. See your prompt scores and activity in the dashboard.'}
               </p>
               {!unavailable && <a className="primary-action" target="_blank" rel="noopener noreferrer" href={signedOut ? loginUrl : dashboardUrl}>
                 {signedOut ? 'Sign in' : 'View dashboard'}

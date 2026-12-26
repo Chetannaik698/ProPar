@@ -17,7 +17,7 @@ const FAQS: FaqItem[] = [
   },
   {
     question: "Does ProPaar store what I write?",
-    answer: "No. Drafts are analyzed in the moment to generate suggestions and are not stored or used to train any model.",
+    answer: "Your draft is analyzed in the moment and is not saved in review history. If you enable Learn my writing style, ProPaar stores a few style tags from recent reviews, not your draft text.",
   },
   {
     question: "Will it rewrite my voice into something generic?",

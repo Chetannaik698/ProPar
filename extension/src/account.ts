@@ -8,7 +8,7 @@ profile.href = action.href = dashboard;
 
 function render(account: AccountState) {
   if (account === 'signed-out') {
-    balance.textContent = 'Sign in to use your 10 prototype credits.';
+    balance.textContent = 'Sign in to use your 10 review credits.';
     action.textContent = 'Sign in to ProPaar';
     action.href = __PROPAAR_WEBSITE_URL__ + '/auth/login?redirect=/dashboard';
   } else if (typeof account === 'string') {

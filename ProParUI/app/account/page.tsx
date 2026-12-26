@@ -25,7 +25,7 @@ export default function AccountPage() {
             </h2>
             <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between rounded-xl bg-[#F6F7F8] p-5 gap-4">
               <div>
-                <p className="text-[15px] font-bold text-[#0B0D12]">ProPaar prototype</p>
+                <p className="text-[15px] font-bold text-[#0B0D12]">ProPaar account</p>
                 <p className="text-[13px] text-[#8A8F98] mt-0.5">
                   Includes 10 review credits for your account. Credits do not reset.
                 </p>
@@ -40,7 +40,7 @@ export default function AccountPage() {
               <CreditCard size={16} className="text-[#2F5DE0]" /> Billing & Invoices
             </h2>
             <p className="text-[13.5px] text-[#8A8F98]">
-              No active payment methods saved. All analysis logs are free under current beta program.
+              No active payment methods are saved. Reviews are currently free to use within your account credit limit.
             </p>
           </div>
 

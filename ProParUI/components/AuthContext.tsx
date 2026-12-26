@@ -49,6 +49,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUser(u);
     setError(null);
     setLoading(false);
+    // Re-read server-owned fields such as style learning and owner access.
+    void refreshUser();
   };
 
   const logout = () => {

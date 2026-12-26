@@ -6,9 +6,11 @@ ProPaar automatically selects up to two [domain skills](backend/SKILLS.md) for e
 
 On ChatGPT, Claude, and Gemini, type or paste a prompt to reveal the ProPaar bar at the bottom center of the page. Click **Review prompt** or press **Alt+P** to open the review above the bar. Press **Esc** to close the review. Clearing the draft hides the bar. Gmail and LinkedIn keep their inline ProPaar icons.
 
-## Prototype accounts
+## Accounts and credits
 
-Each signed-in account has 10 credits shared across all five platforms and all installations. One completed review or regeneration uses one credit. Clarification questions and failed requests leave the balance unchanged. There is no daily or monthly reset. The dashboard shows completed reviews, their timestamps, platforms and scores. The account record excludes prompt and answer text.
+Each signed-in account has 10 review credits shared across all five platforms and all installations. One completed review or regeneration uses one credit. Clarification questions and failed requests leave the balance unchanged. There is no daily or monthly reset. The dashboard shows completed reviews, their timestamps, platforms and scores. The account record excludes prompt and answer text. In Settings, users can optionally let ProPaar learn recurring style tags from recent completed reviews; draft text is not saved for this feature.
+
+The website includes a Gemini-powered product help assistant. Signed-in users can send feedback from their dashboard. The private owner analytics page is available only to the verified Google account configured as the product owner.
 
 1. Configure the backend with a persistent MongoDB database, `JWT_SECRET`, an AI provider, `GOOGLE_CLIENT_ID` and `FRONTEND_URL`. Use `NODE_ENV=production` on HTTPS deployments. Keep backend secrets on the server.
 2. Point the website's `NEXT_PUBLIC_API_URL` at the same API origin used by the extension. Match `NEXT_PUBLIC_GOOGLE_CLIENT_ID` to the backend Google client and register the website origin in Google OAuth. For local builds use `http://localhost:5000` for the API and `http://localhost:3000` for the website.

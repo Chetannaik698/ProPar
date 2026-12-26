@@ -4,12 +4,13 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   ArrowUpRight, CheckCircle2, ChevronDown, Chrome, Coins, Info, LockKeyhole,
-  RefreshCw, Sparkles, TrendingUp, X,
+  RefreshCw, Sparkles, Star, TrendingUp, X, Send,
 } from "lucide-react";
 import UserLayout from "@/components/UserLayout";
 import { useAuth } from "@/components/AuthContext";
 import { useExtensionStatus } from "@/hooks/useExtensionStatus";
 import { CHROME_STORE_URL } from "@/lib/constants";
+import { productApi } from "@/lib/product-api";
 import type { ReviewPlatform, Usage } from "@/lib/auth";
 import s from "./dashboard.module.css";
 
@@ -57,18 +58,18 @@ function Insights({ usage }: { usage: Usage }) {
 
   return (
     <>
-      <section className={s.summary} aria-label="Prototype usage">
+      <section className={s.summary} aria-label="Usage">
         <article className={s.balance}>
           <div className={s.orbits} aria-hidden="true" />
           <div className={s.row}>
             <h2><Coins size={18} /> Credits left</h2>
-            <span className={s.tag}>Prototype</span>
+            <span className={s.tag}>{total} total</span>
           </div>
           <div className={s.value}>{remaining} <span>/ {total}</span></div>
           <div className={s.meter} aria-hidden="true">
             {Array.from({ length: total }, (_, index) => <i key={index} className={index < remaining ? s.available : ""} />)}
           </div>
-          <p>{remaining === 0 ? "All prototype credits used." : "One credit per completed review. No daily reset."}</p>
+          <p>{remaining === 0 ? "All review credits used." : "One credit per completed review. No daily reset."}</p>
         </article>
         <article className={s.panel}>
           <div className={s.row}>
@@ -134,6 +135,66 @@ function Insights({ usage }: { usage: Usage }) {
   );
 }
 
+function FeedbackForm() {
+  const [category, setCategory] = useState<"Idea" | "Issue" | "Experience">("Idea");
+  const [rating, setRating] = useState(5);
+  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState("");
+  const [error, setError] = useState("");
+
+  async function submit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setBusy(true);
+    setStatus("");
+    setError("");
+    try {
+      await productApi<{ sent: boolean }>("/feedback", {
+        method: "POST",
+        body: JSON.stringify({ category, rating, message }),
+      });
+      setMessage("");
+      setStatus("Thanks. Your feedback has been sent to the ProPar team.");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not send feedback. Try again shortly.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className={s.panel} aria-labelledby="feedback-title">
+      <div className={s.row}>
+        <div><h2 id="feedback-title">Send feedback</h2><p>Share an idea, report an issue, or tell us how ProPar is working for you.</p></div>
+      </div>
+      <form onSubmit={submit} className="mt-5 grid gap-4 sm:grid-cols-[minmax(160px,.8fr)_1.2fr]">
+        <label className="grid content-start gap-2 text-xs font-semibold text-[#526078]">
+          Category
+          <select value={category} onChange={(event) => setCategory(event.target.value as typeof category)} className="rounded-xl border border-[#dfe4ed] bg-white px-3 py-2.5 text-sm font-normal text-[#27334a] outline-none focus:border-[#7188df]">
+            <option>Idea</option><option>Issue</option><option>Experience</option>
+          </select>
+        </label>
+        <fieldset className="grid content-start gap-2">
+          <legend className="text-xs font-semibold text-[#526078]">How would you rate ProPar?</legend>
+          <div className="flex gap-1" role="radiogroup" aria-label="Product rating">
+            {[1, 2, 3, 4, 5].map((value) => <button key={value} type="button" role="radio" aria-checked={rating === value} aria-label={`${value} out of 5 stars`} onClick={() => setRating(value)} className="rounded-lg p-1.5 text-[#d49a25] hover:bg-[#fff8e7] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#7188df]"><Star size={19} fill={rating >= value ? "currentColor" : "none"} /></button>)}
+          </div>
+        </fieldset>
+        <label className="grid gap-2 text-xs font-semibold text-[#526078] sm:col-span-2">
+          Feedback
+          <textarea value={message} onChange={(event) => setMessage(event.target.value)} required minLength={1} maxLength={1200} rows={4} placeholder="What should we know?" className="resize-y rounded-xl border border-[#dfe4ed] bg-white px-3 py-2.5 text-sm font-normal leading-relaxed text-[#27334a] outline-none placeholder:text-[#9aa3b1] focus:border-[#7188df]" />
+        </label>
+        <div className="flex flex-wrap items-center justify-between gap-3 sm:col-span-2">
+          <p className="text-[11px] text-[#7b8493]">Your feedback is associated with your account. Draft text is not attached.</p>
+          <button type="submit" disabled={!message.trim() || busy} className="inline-flex items-center gap-2 rounded-xl bg-[#172746] px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-[#263e6c] disabled:cursor-not-allowed disabled:opacity-50"><Send size={13} />{busy ? "Sending…" : "Send feedback"}</button>
+        </div>
+        {status && <p role="status" className="inline-flex items-center gap-2 text-xs font-medium text-emerald-700 sm:col-span-2"><CheckCircle2 size={15} />{status}</p>}
+        {error && <p role="alert" className="text-xs text-red-600 sm:col-span-2">{error}</p>}
+      </form>
+    </section>
+  );
+}
+
 function Dashboard() {
   const { user, refreshUser, error } = useAuth();
   const { isInstalled, canInstall, browserName } = useExtensionStatus();
@@ -173,6 +234,7 @@ function Dashboard() {
         {isInstalled ? <button aria-expanded={manage} onClick={() => setManage(!manage)}>{manage ? <>Close <X size={14} /></> : "Manage"}</button>
           : canInstall && <a href={CHROME_STORE_URL} target="_blank" rel="noopener noreferrer">Add to Chrome <ArrowUpRight size={15} /></a>}
       </section>
+      <FeedbackForm />
       <footer className={s.footer}><Link href="/profile">View profile <ArrowUpRight size={14}/></Link><Link href="/privacy">Privacy</Link></footer>
     </div>
   );

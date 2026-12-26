@@ -6,7 +6,7 @@ import { Check } from "lucide-react";
 import { fadeUp, viewportOnce } from "@/animations/variants";
 
 const INCLUDED = [
-  "10 prototype reviews across all supported platforms",
+  "10 review credits across all supported platforms",
   "Goal, context, and blind-spot detection",
   "One-click rewrite in place",
 ];

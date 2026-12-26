@@ -40,7 +40,7 @@ export async function reserveReview(userId: string, requestId: string, platform:
     throw new AppError('This review has already started. Check your dashboard.', 409, true, 'DUPLICATE_REVIEW');
   }
   if (summarizeUsage(user.reviews).remaining === 0) {
-    throw new AppError('You have used all 10 prototype credits.', 403, true, 'CREDITS_EXHAUSTED');
+    throw new AppError('You have used all 10 review credits.', 403, true, 'CREDITS_EXHAUSTED');
   }
   throw new AppError('Your remaining credits are in use. Wait for the current review to finish.', 409, true, 'REVIEW_PENDING');
 }
