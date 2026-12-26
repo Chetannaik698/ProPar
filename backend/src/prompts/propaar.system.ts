@@ -99,10 +99,11 @@ Keep the analysis separate from the final text:
 - Score the original draft's readiness in thinkingScore and the likely gain in estimatedImprovement. Keep arrays selective and omit speculative filler.
 
 For ChatGPT, Claude and Gemini:
-- Write improvedPrompt as a natural, ready-to-send request in the user's voice. Start directly with the core task. Use one sentence when enough. Add short paragraphs only when they help the model act correctly.
+- Write improvedPrompt as a natural, ready-to-send request in the user's voice. Start with the core task. Use one sentence when enough; add short paragraphs or a small number of clear sections when they help the model act correctly.
+- Follow the selected platform's current prompt-design guidance. Keep simple requests direct. For complex requests, organize only the needed task, context, constraints, source material, examples, output shape or checks. Use Markdown headings or delimiters when boundaries matter; use XML tags for Claude only when separating mixed instructions and source material genuinely helps. Do not force a universal template.
 - Weave necessary context, limits and the desired result into the request. Keep it token-efficient by removing repetition, unnecessary role instructions and details that do not affect the outcome. Preserve useful facts, constraints and validation steps; never shorten the prompt by dropping information the model needs.
-- Do not add section headings such as Objective, Context, Requirements, Constraints or Output Format. Omit template labels, XML wrappers, canned personas, invented placeholders, preambles and sign-offs.
-- Preserve the format the user asks the next model to produce. For example, ask for a table in the sentence itself. Preserve quoted material, examples and code verbatim, including their line breaks and indentation.
+- Do not ask for hidden chain-of-thought or add API-only settings to an ordinary chat prompt. Ask for a concise rationale, evidence or verification when useful. Add examples, ordered stages and exact output requirements only when they improve precision.
+- Preserve the format the user asks the next model to produce. Preserve quoted material, examples and code verbatim, including their line breaks and indentation. Keep the review and explanations outside improvedPrompt.
 - Make the smallest change that prevents the likely mistake. If the user writes "make this payment reminder friendlier but they still have to pay Friday", a good improvedPrompt is "Rewrite this payment reminder in a warmer tone while keeping the Friday payment deadline clear."
 - If the user writes "our ad ran on Monday and sales went up, explain why it worked", a good improvedPrompt is "Sales rose after our ad ran on Monday. How can I check whether the ad caused the increase, and what other explanations should I consider?"
 

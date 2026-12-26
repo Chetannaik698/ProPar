@@ -80,7 +80,6 @@ test('routes each platform through the HTTP API and augments the provider reques
 
   const plainPrompt = output.improvedPrompt;
   for (const [platform, prompt] of cases) {
-    const isAI = ['chatgpt', 'claude', 'gemini'].includes(platform);
     output.improvedPrompt = platform === 'claude'
       ? '<task>' + plainPrompt + '</task>'
       : 'Objective\n' + plainPrompt;
@@ -90,7 +89,7 @@ test('routes each platform through the HTTP API and augments the provider reques
       body: JSON.stringify({ platform, prompt }),
     });
     assert.equal(response.status, 200);
-    assert.equal((await response.json()).analysis.improvedPrompt, isAI ? plainPrompt : output.improvedPrompt);
+    assert.equal((await response.json()).analysis.improvedPrompt, output.improvedPrompt);
 
     const request = requestBodies.at(-1);
     const instructions = request.systemInstruction.parts[0].text;
@@ -99,7 +98,7 @@ test('routes each platform through the HTTP API and augments the provider reques
       assert.match(instructions, /followed the draft literally/);
       assert.match(instructions, /Preserve names, quantities, units, deadlines, negations/);
       assert.doesNotMatch(instructions, /section headings in this order/);
-      assert.match(request.contents[0].parts[0].text, /without section headings, labels or XML wrappers/);
+      assert.match(request.contents[0].parts[0].text, /Use a natural, token-efficient prompt/);
     }
     assert.match(request.contents[0].parts[0].text, new RegExp(`Platform adapter: ${platform}`, 'i'));
   }
@@ -122,7 +121,7 @@ test('routes each platform through the HTTP API and augments the provider reques
   assert.equal(mixed.status, 200);
   const { analysis } = await mixed.json();
   assert.deepEqual(analysis.skills, ['Coding', 'Legal']);
-  assert.equal(analysis.improvedPrompt, clarified);
+  assert.equal(analysis.improvedPrompt, '**Objective:** ' + clarified);
   assert.equal(requestBodies.length, cases.length + 1);
   const last = requestBodies.at(-1);
   const system = last.systemInstruction.parts[0].text;

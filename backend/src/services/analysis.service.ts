@@ -406,14 +406,26 @@ export class AnalysisService {
     }
 
     const adapter = {
-      chatgpt: 'Platform adapter: ChatGPT. Make the specific result the user needs clear in the request.',
-      claude: 'Platform adapter: Claude. Keep the request distinct from any source text the user supplies.',
-      gemini: 'Platform adapter: Gemini. For a referenced attachment, say what to inspect and why.',
+      chatgpt: [
+        'Platform adapter: ChatGPT.',
+        'State the desired outcome and the context that changes it. Add concrete constraints, success criteria, examples or validation only where the task benefits from them.',
+        'For complex input, use concise Markdown structure or delimiters to distinguish instructions from source material. Do not ask for hidden chain-of-thought.',
+      ],
+      claude: [
+        'Platform adapter: Claude.',
+        'Make the task and important constraints explicit. Use XML tags only when they help distinguish mixed instructions, long source text, examples or data; keep a simple request in prose.',
+        'For long supplied context, organize the material and put the question or requested action after it when useful.',
+      ],
+      gemini: [
+        'Platform adapter: Gemini.',
+        'Make the task specific and include relevant context, constraints and requested response shape. Add examples when they resolve a format or style ambiguity.',
+        'For long context, organize the material and place the question after it when useful. Break work into stages only when sequence or separate deliverables matter.',
+      ],
     }[platform];
 
     return [
-      adapter,
-      'Write improvedPrompt as a direct, natural request without section headings, labels or XML wrappers. Resolve likely misreadings while preserving the user’s meaning.',
+      ...adapter,
+      'Use a natural, token-efficient prompt. Do not force headings, labels, a persona or a fixed template onto a simple request. Preserve the user’s meaning and requested output.',
     ].join('\n');
   }
 

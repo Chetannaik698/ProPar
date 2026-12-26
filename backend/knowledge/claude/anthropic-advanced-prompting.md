@@ -1,20 +1,25 @@
 ---
-title: Anthropic Advanced Prompting Standards
+title: Anthropic Prompting Guidance for Claude
 platform: claude
 category: prompt-engineering
-tags: [claude, xml-tags, anthropic, role-prompting, structured-prompting]
+tags: [claude, anthropic, instructions, context, examples, evaluation]
 ---
 
-# Reviewing a draft for Claude
+# Prompting Claude
 
-## Source text and instructions
+- State the task and what a successful answer should contain. Make important constraints and output requirements explicit.
+- Include the relevant background and source text. Separate them from instructions if the prompt contains mixed content that Claude could confuse.
+- Use examples when they clarify a desired style, classification, or output shape. Keep examples relevant and consistent.
+- Use XML tags when distinct instructions, documents, examples, or data need clear boundaries. Tags are a tool for complex prompts, not a required wrapper for simple requests.
+- With long documents, keep the source material organized and put the question or action after it when that improves focus.
+- Give a reason for an unusual constraint when that reason helps Claude apply it correctly.
+- Break a task into ordered steps only when sequence or completeness matters. For tool use, make the expected actions and stopping condition clear.
+- Evaluate the result against success criteria; revise prompts based on observed failures rather than adding generic instructions.
 
-Look for places where Claude might mistake an example for an instruction, apply a rule to the wrong passage, or assume unsupported context. Keep the actual task clear in ordinary language. Preserve any XML or code the user supplied as source material. Avoid introducing new structural tags.
+Keep source text and user intent intact. Do not add a persona, examples, workflow, or extra deliverables unless they improve the requested result.
 
-## Missing references
+## Sources
 
-When the user says "fix this" or "compare it with the earlier version", identify the intended text or version from their draft and relevant history. If the reference could mean two different things, ask which one matters before rewriting.
-
-## Evidence
-
-If the user needs an answer grounded in a document, say which claim Claude should check against it. Avoid implying the document supports the claim before it has been checked.
+Anthropic, Prompt engineering overview: https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/overview
+Anthropic, Claude prompting best practices: https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices
+Checked 2026-12-26.

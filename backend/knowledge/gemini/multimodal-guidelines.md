@@ -1,14 +1,19 @@
 ---
-title: Gemini Prompt Optimization & Multimodal Context
+title: Prompting Gemini with Supplied Media
 platform: gemini
 category: prompt-optimization
-tags: [gemini, google, multimodal, structured]
+tags: [gemini, google, multimodal, images, audio, video, documents]
 ---
 
-# Google Gemini Prompt Best Practices
+# Supplied media and files
 
-## Guidelines
-1. **Direct Instruction**: Gemini responds best to clear, structured instructions without fluff.
-2. **Context Window Utilization**: Leverage Gemini's expansive context window by providing complete documentation, source text, or datasets upfront.
-3. **Structured System Instructions**: Use hierarchical headings and explicit output constraints.
-4. **Safety & Grounding**: Instruct the model to cite facts directly from provided source material to prevent hallucination.
+When the user provides an image, audio clip, video, or document, say what to inspect and what they need from it. Focus attention on the relevant regions, time range, fields, or comparison when the user has identified them.
+
+Do not invent file contents or imply that Gemini can access an attachment that is not present in the conversation. If an attachment is missing or the target is unclear, ask a focused clarification only when it could change the result.
+
+Add an output format, evidence requirement, or comparison criteria when it helps the user get a usable answer. Keep the request direct when one sentence is enough.
+
+## Source
+
+Google, Gemini prompt design strategies: https://ai.google.dev/gemini-api/docs/prompting-strategies
+Checked 2026-12-26.

@@ -2,16 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { formatImprovedPrompt } from './promptFormatter';
 
 describe('formatImprovedPrompt', () => {
-  it('retains the task and constraints without plain or Markdown template labels', () => {
+  it('removes only the outer improved-prompt label and preserves useful structure', () => {
     const draft = '## Improved prompt\n1. Objective\nBuild a shop.\n\n## Requirements\n- React\n- Stripe\n\n**Constraints:** Stay under $500.\n**Output Format**: Show a table.';
-    expect(formatImprovedPrompt(draft).text).toBe('Build a shop.\n\n- React\n- Stripe\n\nStay under $500.\nShow a table.');
+    expect(formatImprovedPrompt(draft).text).toBe('1. Objective\nBuild a shop.\n\n## Requirements\n- React\n- Stripe\n\n**Constraints:** Stay under $500.\n**Output Format**: Show a table.');
   });
 
-  it('unwraps legacy Claude sections without inventing headings', () => {
+  it('preserves Claude XML boundaries when they are part of the prompt', () => {
     const draft = '<task>Write Python exercises.</task><constraints>\nKeep them beginner friendly.\n</constraints>\n<output_format>Give a solution for each.</output_format>';
-    expect(formatImprovedPrompt(draft, 'claude').text).toBe(
-      'Write Python exercises.\n\nKeep them beginner friendly.\n\nGive a solution for each.',
-    );
+    expect(formatImprovedPrompt(draft, 'claude').text).toBe(draft);
   });
 
   it('preserves short requests, terms, quotes and numbered steps exactly', () => {
@@ -21,7 +19,7 @@ describe('formatImprovedPrompt', () => {
 
   it('keeps headings and XML inside source material, including indentation', () => {
     const code = 'Review this example.\n```text\nObjective:\n  <task>Write a summary.</task>\n\n\nConstraints: none\n```\n~~~html\n<input>\n~~~';
-    expect(formatImprovedPrompt('## Objective\n' + code, 'gemini').text).toBe(code);
+    expect(formatImprovedPrompt('## Objective\n' + code, 'gemini').text).toBe('## Objective\n' + code);
   });
 
   it.each(['gmail', 'linkedin'] as const)('keeps the %s communication format', (platform) => {

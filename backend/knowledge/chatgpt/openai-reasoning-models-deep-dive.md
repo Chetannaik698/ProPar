@@ -1,20 +1,19 @@
 ---
-title: OpenAI Reasoning Models vs GPT Prompt Engineering
+title: Prompting OpenAI Reasoning Models
 platform: chatgpt
 category: prompt-engineering
-tags: [chatgpt, openai, o1, o3, gpt-4o, reasoning-models]
+tags: [openai, reasoning, goals, constraints, verification]
 ---
 
-# OpenAI Reasoning Models vs GPT Prompt Engineering
+# Reasoning requests
 
-When engineering prompts for OpenAI models:
+For tasks that need analysis, planning, comparison, or careful synthesis, state the outcome and the information the model should use. Add decision criteria, hard constraints, and verification requirements when they matter.
 
-## 1. OpenAI Reasoning Models (o1, o3-mini, o4-mini)
-- **Do NOT micromanage reasoning**: Omit "think step by step" or manual chain-of-thought instructions. Reasoning models spend internal tokens exploring solutions autonomously.
-- **Structure with Goal & Constraints**: Use explicit "Goal:", "Constraints:", and "Success Criteria:".
-- **Formatting Flag**: If Markdown output is desired, state "Formatting re-enabled" on line 1.
+Do not prescribe hidden chain-of-thought or add a long sequence of internal reasoning steps by default. If the user needs transparency, ask for a concise rationale, key evidence, assumptions, or a check against stated criteria.
 
-## 2. OpenAI GPT Models (GPT-4o, GPT-4.1)
-- **Markdown Headers**: Structure system and developer messages with `# Identity`, `# Context`, `# Instructions`, `# Examples`, `# Constraints`.
-- **Instruction vs Content Delimiters**: Use triple quotes (`"""`) or XML tags (`<user_content>`) to separate developer instructions from user inputs.
-- **Measurable Limits**: Replace vague words like "short" or "brief" with concrete bounds (e.g. "3 to 5 sentences", "under 200 words").
+Do not assume all ChatGPT models behave identically. Keep guidance task-centered and avoid model names, API settings, or behavior claims unless the user names a model and those details are relevant.
+
+## Source
+
+OpenAI, Prompt engineering: https://developers.openai.com/api/docs/guides/prompt-engineering
+Checked 2026-12-26.
