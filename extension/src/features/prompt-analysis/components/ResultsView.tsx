@@ -59,7 +59,10 @@ export function ResultsView({ analysis, onClose, platform, isOriginalPromptEmpty
   const [copyState, setCopyState] = useState<CopyState>('idle');
   const [replaceState, setReplaceState] = useState<'idle' | 'ready' | 'success'>('idle');
   const timers = useRef<number[]>([]);
-  const formattedPrompt = formatImprovedPrompt(analysis.improvedPrompt);
+  const formattedPrompt = useMemo(
+    () => formatImprovedPrompt(analysis.improvedPrompt, platform.id),
+    [analysis.improvedPrompt, platform.id],
+  );
 
   const isGmail = platform.id === 'gmail';
   const parsed = useMemo(() => parseGmailEmail(analysis.improvedPrompt ?? ''), [analysis.improvedPrompt]);

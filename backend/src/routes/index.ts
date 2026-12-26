@@ -12,6 +12,7 @@ import { env } from '../config/env.js';
 import { getDBInfo } from '../config/db.js';
 import { asyncHandler } from '../middleware/errorHandler.js';
 import { analysisRoutes } from './analysis.routes.js';
+import { productRoutes } from './product.routes.js';
 import { authRoutes } from './auth.routes.js';
 
 /**
@@ -28,6 +29,7 @@ export const createRoutes = (): Router => {
   // Analysis Routes
   // ============================================
   router.use('/api/v1', analysisRoutes);
+  router.use('/api/v1', productRoutes);
 
   // ============================================
   // Authentication Routes
@@ -46,7 +48,7 @@ export const createRoutes = (): Router => {
    */
   router.get('/', (_req, res) => {
     res.json({
-      name: 'ProPar API',
+      name: 'ProPaar API',
       version: '1.0.0',
       status: 'running',
     });

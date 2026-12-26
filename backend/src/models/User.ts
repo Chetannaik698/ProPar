@@ -8,6 +8,7 @@
  */
 
 import mongoose, { Schema, Document } from 'mongoose';
+import { TRAITS, type StyleSample } from '../services/style.service.js';
 import { ANALYSIS_PLATFORMS, type PlatformId } from '../types/analysis.types.js';
 
 export interface ReviewRecord {
@@ -36,6 +37,8 @@ export type AuthProvider = 'google' | 'apple' | 'microsoft' | 'email';
  */
 export interface IUser extends Document {
   reviews: ReviewRecord[];
+  styleVersion?: string | null;
+  styleSamples?: StyleSample[];
   email: string;
   name: string;
   password?: string;
@@ -55,6 +58,11 @@ export interface IUser extends Document {
 const userSchema = new Schema<IUser>(
   {
     reviews: { type: [reviewSchema], default: [] },
+    styleVersion: { type: String, default: null },
+    styleSamples: {
+      type: [new Schema<StyleSample>({ tags: [{ type: String, enum: TRAITS }] }, { _id: false })],
+      default: [],
+    },
     email: {
       type: String,
       required: true,

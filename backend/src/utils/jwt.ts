@@ -15,6 +15,7 @@ import { env } from '../config/env.js';
 export interface JwtPayload {
   userId: string;
   email: string;
+  googleVerified?: boolean;
 }
 
 /**
@@ -45,9 +46,9 @@ const parseDuration = (duration: string): number => {
  * @param email   - User email
  * @returns Signed JWT string
  */
-export const signToken = (userId: string, email: string): string => {
+export const signToken = (userId: string, email: string, googleVerified = false): string => {
   return jwt.sign(
-    { userId, email } as JwtPayload,
+    { userId, email, googleVerified } as JwtPayload,
     env.JWT_SECRET as jwt.Secret,
     { expiresIn: parseDuration(env.JWT_EXPIRES_IN) }
   );

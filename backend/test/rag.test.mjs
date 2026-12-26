@@ -78,23 +78,36 @@ test('routes each platform through the HTTP API and augments the provider reques
     return Promise.resolve(Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify(output) }] } }] }));
   });
 
+  const plainPrompt = output.improvedPrompt;
   for (const [platform, prompt] of cases) {
+    const isAI = ['chatgpt', 'claude', 'gemini'].includes(platform);
+    output.improvedPrompt = platform === 'claude'
+      ? '<task>' + plainPrompt + '</task>'
+      : 'Objective\n' + plainPrompt;
     const response = await httpFetch(endpoint, {
       method: 'POST',
       headers,
       body: JSON.stringify({ platform, prompt }),
     });
     assert.equal(response.status, 200);
-    assert.equal((await response.json()).analysis.improvedPrompt, output.improvedPrompt);
+    assert.equal((await response.json()).analysis.improvedPrompt, isAI ? plainPrompt : output.improvedPrompt);
 
     const request = requestBodies.at(-1);
-    assert.match(request.systemInstruction.parts[0].text, /Retrieved ProPaar Knowledge/);
+    const instructions = request.systemInstruction.parts[0].text;
+    assert.match(instructions, /Retrieved ProPaar Knowledge/);
+    if (isAI) {
+      assert.match(instructions, /followed the draft literally/);
+      assert.match(instructions, /Preserve names, quantities, units, deadlines, negations/);
+      assert.doesNotMatch(instructions, /section headings in this order/);
+      assert.match(request.contents[0].parts[0].text, /without section headings, labels or XML wrappers/);
+    }
     assert.match(request.contents[0].parts[0].text, new RegExp(`Platform adapter: ${platform}`, 'i'));
   }
   assert.equal(requestBodies.length, cases.length);
 
   output.selectedSkills = ['coding', 'legal'];
-  output.improvedPrompt = 'Review the deletion API for GDPR compliance. Include a regression test and cite applicable rules.';
+  const clarified = 'Review the deletion API for GDPR compliance. Include a regression test and cite applicable rules.';
+  output.improvedPrompt = '**Objective:** ' + clarified;
   const mixed = await httpFetch(endpoint, {
     method: 'POST',
     headers,
@@ -109,7 +122,7 @@ test('routes each platform through the HTTP API and augments the provider reques
   assert.equal(mixed.status, 200);
   const { analysis } = await mixed.json();
   assert.deepEqual(analysis.skills, ['Coding', 'Legal']);
-  assert.equal(analysis.improvedPrompt, output.improvedPrompt);
+  assert.equal(analysis.improvedPrompt, clarified);
   assert.equal(requestBodies.length, cases.length + 1);
   const last = requestBodies.at(-1);
   const system = last.systemInstruction.parts[0].text;

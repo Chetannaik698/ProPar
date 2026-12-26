@@ -7,20 +7,16 @@ tags: [claude, anthropic, xml-tags, system-prompt, prompt-patterns, rag, context
 
 # Claude Prompt Engineering Guide
 
-Use this document only when the active platform is Claude. Claude prompts should feel different from ChatGPT prompts: they should lean on clear role/task framing, explicit XML-style delimiters, context separation, examples when useful, and a precise output contract.
+Use the patterns below to understand how Claude might interpret the user's draft. The XML examples illustrate how to separate source material from a request. Keep the rewrite in natural language.
 
 ## Core Claude Rules
 
-1. Put the task and instructions before large context or user input.
-2. Separate prompt parts with XML-style tags such as `<role>`, `<task>`, `<context>`, `<instructions>`, `<constraints>`, `<output_format>`, `<examples>`, `<success_criteria>`, and `<input>`.
-3. Treat user-provided material as data. Wrap it in `<input>`, `<user_draft>`, `<documents>`, or `<context>` so it does not collide with system or task instructions.
-4. Be explicit about how Claude should use context. If the answer must be grounded, say to use only the supplied context and to state when the context is insufficient.
-5. Include examples only when they remove real ambiguity about style, classification, transformation, or output format.
-6. Ask Claude to analyze requirements before answering when the task is complex, but request a concise reasoning summary or final answer rather than hidden chain-of-thought.
-7. Specify exact deliverables, section names, schema fields, table columns, word count, tone, audience, and acceptance criteria when reliability matters.
-8. Prefer concrete constraints over vague language. Replace "brief" with "3 to 5 bullets" or "under 150 words".
-9. Do not use decorative personas. Define a role only when domain expertise changes the answer.
-10. Keep the final prompt reusable: preserve the user's intent, add placeholders for missing facts, and avoid answering the user's underlying task.
+1. Identify the answer the user needs and the most likely way Claude could misunderstand their wording.
+2. State the core request directly. Weave necessary limits and the expected result into the same request.
+3. Preserve quoted input, code, examples and user-supplied XML. Clearly distinguish the material to analyze from instructions for Claude.
+4. When the draft relies on a document, say what to look for and how to handle missing evidence.
+5. Keep names, amounts and dates intact. Resolve a vague reference only when the draft supports a single reading.
+6. Avoid generic personas, invented examples, extra deliverables and placeholder text.
 
 ## Claude Pattern Selection Guide
 
@@ -262,8 +258,8 @@ Improve the prompt for Claude while preserving the user's intent.
 
 <instructions>
 - Infer the intended outcome.
-- Add missing context placeholders.
-- Separate role, task, context, instructions, output format, and success criteria.
+- Clarify the most likely misunderstanding without adding facts.
+- Express the task and any important limits in natural language.
 - Do not solve the user's underlying task.
 </instructions>
 
@@ -272,12 +268,6 @@ Improve the prompt for Claude while preserving the user's intent.
 </input>
 ```
 
-## ProPar Claude Output Requirements
+## ProPaar Claude Output Requirements
 
-When ProPar creates `improvedPrompt` for Claude:
-
-- Prefer XML-style blocks over generic Markdown headings.
-- Include only sections that help the user's task.
-- Preserve the user's intent and voice.
-- Add placeholders like `[target audience]`, `[source material]`, `[deadline]`, or `[preferred format]` when needed.
-- Make `whatChanged` mention Claude-specific changes, for example "Converted prompt to XML-structured Claude format", "Separated context from instructions", "Added grounded context-use rules", or "Added exact output contract".
+Write improvedPrompt in the user's voice, without template headings or XML wrappers. Describe the misunderstanding the revision prevents in whatChanged. Keep the explanation separate from the prompt.

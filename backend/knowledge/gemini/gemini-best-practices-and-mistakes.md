@@ -11,12 +11,9 @@ Consolidated guidance from Google AI for Developers and Gemini documentation for
 
 ## Core Best Practices
 
-1. **Use All Four Prompt Components Deliberately**:
-   Consciously define Input (question/task/entity/completion), Constraints, Response Format, and Context rather than writing an unstructured block of text.
-2. **Default to Including Few-Shot Examples**:
-   Google official guidance emphasizes including few-shot examples by default. Prompts without examples are documented as likely less effective for Gemini.
-3. **Use One Consistent Delimiter Convention**:
-   Choose XML-style tags (`<role>`, `<context>`, `<task>`) OR Markdown headers (`# Identity`, `# Constraints`), but never mix them within the same prompt.
+1. Lead with the user's core request. Include context and limits that would change the answer.
+2. Preserve supplied examples when they clarify what the user wants. Avoid inventing details or demonstrations.
+3. Keep the rewrite in natural sentences. Preserve code and quoted material. Leave out template headings and XML wrappers.
 4. **Put Critical Instructions First**:
    Place essential behavioral constraints, persona/role definitions, and output-format requirements in System Instructions or at the very start of the prompt.
 5. **Structure Differently for Long-Context Prompts**:

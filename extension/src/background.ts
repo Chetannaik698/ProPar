@@ -221,17 +221,16 @@ chrome.runtime.onMessage.addListener((message: unknown, _sender, sendResponse: (
   return true;
 });
 
-chrome.commands?.onCommand?.addListener((command) => {
-  if (command === 'analyze_prompt') {
-    chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
-      const activeTabId = tabs[0]?.id;
-      if (activeTabId) {
-        chrome.tabs.sendMessage(activeTabId, { type: 'PROPAR_TOGGLE_POPUP' }).catch(() => {
-          // Tab may not have content script loaded
-        });
-      }
+chrome.commands?.onCommand?.addListener((command, tab) => {
+  if (command !== 'analyze_prompt') return;
+  const open = (id?: number) => {
+    if (id === undefined) return;
+    void chrome.tabs.sendMessage(id, { type: 'PROPAR_TOGGLE_POPUP' }).catch(() => {
+      // This tab may not have a ProPaar composer.
     });
-  }
+  };
+  if (tab?.id !== undefined) open(tab.id);
+  else chrome.tabs.query({ active: true, currentWindow: true }, tabs => open(tabs[0]?.id));
 });
 
 // External listener for ProParUI website health check / status detection

@@ -12,6 +12,8 @@ import { OAuth2Client } from 'google-auth-library';
 import crypto from 'node:crypto';
 import { User, AuthProvider } from '../models/User.js';
 import { MagicToken, generateMagicToken } from '../models/MagicToken.js';
+import { isOwner } from '../services/owner.service.js';
+import { summarizeStyle } from '../services/style.service.js';
 import { signToken } from '../utils/jwt.js';
 import {
   sendMagicLinkEmail,
@@ -245,7 +247,7 @@ export const googleAuth = async (req: Request, res: Response): Promise<void> => 
       providerId: payload.sub,
     });
 
-    const jwt = signToken(user._id.toString(), user.email);
+    const jwt = signToken(user._id.toString(), user.email, true);
     setSessionCookie(res, jwt);
 
     res.json({
@@ -256,6 +258,8 @@ export const googleAuth = async (req: Request, res: Response): Promise<void> => 
         name: user.name,
         avatarUrl: user.avatarUrl,
         provider: user.provider,
+        owner: isOwner({ email: user.email, googleVerified: true }, user),
+        style: summarizeStyle(user),
         usage: summarizeUsage(user.reviews),
       },
     });
@@ -444,6 +448,8 @@ export const getMe = async (req: Request, res: Response): Promise<void> => {
         provider: user.provider,
         createdAt: user.createdAt,
         isEmailVerified: user.isEmailVerified,
+        owner: isOwner(req.user, user),
+        style: summarizeStyle(user),
         usage: summarizeUsage(user.reviews),
       },
     });

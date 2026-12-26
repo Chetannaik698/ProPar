@@ -979,13 +979,7 @@
   line-height: 1.65;
   overflow-wrap: anywhere;
 }
-.formatted-prompt-heading { margin: 14px 0 7px; color: #111827; font-size: 11px; font-weight: 780; letter-spacing: .04em; text-transform: uppercase; }
-.formatted-prompt-heading:first-child { margin-top: 0; }
-.formatted-prompt-paragraph { margin: 0 0 12px; white-space: pre-wrap; }
-.formatted-prompt-section { margin-top: 12px; }
-.formatted-prompt-section:first-child { margin-top: 0; }
-.formatted-prompt-section ul,.formatted-prompt-section ol { display: grid; gap: 5px; margin: 0; padding-left: 18px; }
-.formatted-prompt-section li { padding-left: 2px; }
+.prompt-box.formatted-prompt { white-space: pre-wrap; font-family: inherit; font-size: 13px; }
 .prompt-actions,.state-actions { display: flex; gap: 8px; }
 .primary-action,.secondary-action { display: inline-flex; min-height: 36px; align-items: center; justify-content: center; gap: 7px; padding: 0 13px; border-radius: 10px; font-size: 11px; font-weight: 700; cursor: pointer; transition: transform .16s ease, box-shadow .16s ease, background-color .16s ease; }
 .primary-action { color: #fff; background: #2563eb; border: 1px solid #2563eb; box-shadow: 0 3px 9px rgba(37,99,235,.18); }

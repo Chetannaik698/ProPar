@@ -8,8 +8,8 @@ tags: [chatgpt, prompts, clarity, role-prompting, instructions]
 # ChatGPT Prompt Engineering Principles
 
 ## Core Principles
-1. **Role & Persona Definition**: Explicitly state the role, perspective, and background knowledge the assistant should adopt.
-2. **Clear Directives & Constraints**: Use imperative language to define what TO do and what NOT to do.
-3. **Step-by-Step Chain of Thought**: Encourage sequential reasoning before giving a final answer.
-4. **Output Format Enforcement**: Specify JSON, Markdown, lists, or exact section headings required.
-5. **Contextual Anchoring**: Supply relevant context, data, and constraints upfront to eliminate ambiguity.
+1. Work backward from the result the user needs. Identify where following the literal wording might produce the wrong answer.
+2. Start with the task in the user's voice. Keep any provided audience or point of view that changes the result.
+3. Correct a clear slip or ambiguous reference when the draft supplies the answer. Ask about consequential uncertainty.
+4. Describe any requested answer format naturally within the request. Avoid adding headings to the prompt itself.
+5. Preserve source text and relevant constraints. Keep explanations of edits separate from the request.

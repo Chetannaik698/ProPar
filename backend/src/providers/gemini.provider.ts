@@ -34,6 +34,8 @@ interface GeminiGenerateContentResponse {
 }
 
 export class GeminiProvider implements AiProvider {
+  constructor(private readonly maxTokens = aiConfig.gemini.maxCompletionTokens) {}
+
   public readonly name = 'gemini';
   public readonly model = aiConfig.gemini.model;
 
@@ -193,7 +195,7 @@ export class GeminiProvider implements AiProvider {
         : {}),
       contents,
       generationConfig: {
-        maxOutputTokens: aiConfig.gemini.maxCompletionTokens,
+        maxOutputTokens: this.maxTokens,
         temperature: 0.2,
         responseMimeType: 'application/json',
       },

@@ -70,14 +70,17 @@ test('authenticated credits are shared across installs and limited to ten comple
       if (index >= 0) reviews.splice(index, 1);
       return { modifiedCount: Number(index >= 0) };
     }
-    assert.deepEqual(filter['reviews.9'], { $exists: false });
-    const record = update.$push.reviews;
-    assert.equal(filter['reviews.requestId'].$ne, record.requestId);
-    if (reviews.length >= 10 || reviews.some(r => r.requestId === record.requestId)) return { modifiedCount: 0 };
-    reviews.push(record.toObject?.() ?? record);
-    return { modifiedCount: 1 };
+    throw new Error('Unexpected update');
   });
   t.mock.method(User.collection, 'findOneAndUpdate', async (filter, update) => {
+    if (update.$push) {
+      assert.deepEqual(filter['reviews.9'], { $exists: false });
+      const record = update.$push.reviews;
+      assert.equal(filter['reviews.requestId'].$ne, record.requestId);
+      if (reviews.length >= 10 || reviews.some(r => r.requestId === record.requestId)) return null;
+      reviews.push(record.toObject?.() ?? record);
+      return data();
+    }
     const r = reviews.find(row => row.requestId === filter.reviews.$elemMatch.requestId && !row.completedAt);
     if (!r) return null;
     r.score = update.$set['reviews.$.score'];

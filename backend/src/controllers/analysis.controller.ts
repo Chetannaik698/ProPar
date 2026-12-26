@@ -1,6 +1,8 @@
 import { Request, Response, NextFunction } from 'express';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
+import { User } from '../models/User.js';
+import { STYLE_WINDOW, styleSample } from '../services/style.service.js';
 import { completeReview, releaseReview, reserveReview } from '../services/credits.service.js';
 import { analysisRequestSchema } from '../schemas/analysis.schema.js';
 import { AnalysisService, AnalysisServiceError } from '../services/analysis.service.js';
@@ -35,18 +37,26 @@ export const analyzePrompt = async (req: Request, res: Response, next: NextFunct
   const startTime = process.hrtime();
   let reserved = false;
   try {
-    await reserveReview(userId, requestId, parseResult.data.platform);
+    const account = await reserveReview(userId, requestId, parseResult.data.platform);
     reserved = true;
+    const personalize = account.styleVersion && ['chatgpt', 'gemini', 'claude'].includes(parseResult.data.platform);
     const result = await analysisService.analyze(
       parseResult.data.prompt,
       parseResult.data.platform,
       parseResult.data.clarificationAnswers ?? [],
-      parseResult.data.history ?? []
+      parseResult.data.history ?? [],
+      personalize ? account : undefined
     );
     const creditsRemaining = result.analysis.needsClarification
       ? await releaseReview(userId, requestId)
       : await completeReview(userId, requestId, result.analysis.thinkingScore);
     reserved = false;
+    if (personalize && !result.analysis.needsClarification) {
+      // A reset during generation invalidates the original version.
+      await User.updateOne({ _id: userId, styleVersion: account.styleVersion }, {
+        $push: { styleSamples: { $each: [styleSample(result.styleTags)], $slice: -STYLE_WINDOW } },
+      }).catch(() => console.warn('Skipped updating writing preferences'));
+    }
     const [seconds, nanoseconds] = process.hrtime(startTime);
     const processingTime = `${Math.round(seconds * 1000 + nanoseconds / 1_000_000)}ms`;
 

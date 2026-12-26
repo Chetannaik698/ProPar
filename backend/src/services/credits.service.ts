@@ -26,14 +26,14 @@ export async function reserveReview(userId: string, requestId: string, platform:
   await User.updateOne({ _id: userId, 'reviews.expiresAt': { $lte: now } }, {
     $pull: { reviews: { expiresAt: { $lte: now }, completedAt: { $exists: false } } },
   });
-  const result = await User.updateOne({
+  const result = await User.findOneAndUpdate({
     _id: userId,
     [`reviews.${REVIEW_LIMIT - 1}`]: { $exists: false },
     'reviews.requestId': { $ne: requestId },
   }, {
     $push: { reviews: { requestId, platform, expiresAt: new Date(now.getTime() + RESERVATION_MS) } },
-  });
-  if (result.modifiedCount === 1) return;
+  }, { projection: { styleVersion: 1, styleSamples: 1 } });
+  if (result) return result;
   const user = await User.findById(userId).select('reviews');
   if (!user) throw new AppError('Sign in to ProPaar to review a draft.', 401, true, 'AUTH_REQUIRED');
   if (user.reviews.some((entry) => entry.requestId === requestId)) {

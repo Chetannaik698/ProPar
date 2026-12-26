@@ -2,7 +2,7 @@ import { motion, useReducedMotion } from 'framer-motion';
 import { ArrowUpRight, Check, CheckCircle2, Clipboard, FilePenLine, LoaderCircle, MessageCircleQuestion, RefreshCw, Sparkles, X } from 'lucide-react';
 import { analysisSteps } from '../model/analysis';
 import type { CopyState } from './ResultsView';
-import type { FormattedPrompt, FormattedPromptBlock } from '../services/promptFormatter';
+import type { FormattedPrompt } from '../services/promptFormatter';
 import type { AssumptionAnalysisItem, BlindSpotItem, ExpertConsiderationItem, GoalDiscovery, InferredGoalItem, MissingContextItem, PreFlightSimulation, RecommendationItem } from '../types/analysis';
 import type { PlatformLabels } from '../../../platform/adapters/types';
 import { getActivePlatformAdapter } from '../../../platform/adapters/registry';
@@ -345,19 +345,6 @@ export function ExpertConsiderationsCard({ items = [], labels }: { items?: Exper
   );
 }
 
-function PromptBlock({ block }: { block: FormattedPromptBlock }) {
-  if (block.type === 'heading') return <h3 className="formatted-prompt-heading">{block.text}</h3>;
-  if (block.type === 'paragraph') return <p className="formatted-prompt-paragraph">{block.text}</p>;
-
-  const listItems = block.items.map((item, index) => <li key={`${item}-${index}`}>{item}</li>);
-  return (
-    <div className="formatted-prompt-section">
-      {block.title ? <h3 className="formatted-prompt-heading">{block.title}</h3> : null}
-      {block.type === 'numbered' ? <ol>{listItems}</ol> : <ul>{listItems}</ul>}
-    </div>
-  );
-}
-
 export function SuccessToast({ message }: { message: string }) {
   const reduceMotion = useReducedMotion();
   return (
@@ -441,10 +428,10 @@ export function ImprovedPromptCard({ formattedPrompt, copyState, replaceState, o
           <p className="card-caption">{labels.finalCardCaption}</p>
         </div>
       </div>
-      <div className="prompt-box">{formattedPrompt.blocks.map((block, index) => <PromptBlock block={block} key={`${block.type}-${index}`} />)}</div>
+      <div className="prompt-box formatted-prompt">{formattedPrompt.text || 'No improved prompt available.'}</div>
       <div className="prompt-actions">
-        <button className={copyState === 'copied' ? 'secondary-action action-success' : 'secondary-action'} onClick={() => { void onCopy(); }} type="button">{copyState === 'copied' ? <CheckCircle2 size={15} /> : <Clipboard size={15} />}{copyState === 'copied' ? 'Copied!' : 'Copy'}</button>
-        <button className={replaceState !== 'idle' ? 'primary-action action-success' : 'primary-action'} onClick={onReplace} type="button">{replaceState !== 'idle' ? <CheckCircle2 size={15} /> : <FilePenLine size={15} />}{replaceState !== 'idle' ? labels.replacedAction : labels.replaceAction}</button>
+        <button disabled={!formattedPrompt.text} className={copyState === 'copied' ? 'secondary-action action-success' : 'secondary-action'} onClick={() => { void onCopy(); }} type="button">{copyState === 'copied' ? <CheckCircle2 size={15} /> : <Clipboard size={15} />}{copyState === 'copied' ? 'Copied!' : 'Copy'}</button>
+        <button disabled={!formattedPrompt.text} className={replaceState !== 'idle' ? 'primary-action action-success' : 'primary-action'} onClick={onReplace} type="button">{replaceState !== 'idle' ? <CheckCircle2 size={15} /> : <FilePenLine size={15} />}{replaceState !== 'idle' ? labels.replacedAction : labels.replaceAction}</button>
       </div>
       {replaceState === 'success' ? <SuccessToast message={labels.successToast} /> : null}
     </section>

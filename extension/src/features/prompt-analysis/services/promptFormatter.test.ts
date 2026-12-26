@@ -2,36 +2,34 @@ import { describe, expect, it } from 'vitest';
 import { formatImprovedPrompt } from './promptFormatter';
 
 describe('formatImprovedPrompt', () => {
-  it('preserves dense prose instead of rebucketing it into generated lists', () => {
-    const source = 'Build an ecommerce website using React Node MongoDB include authentication payment admin dashboard responsive SEO optimized';
-    const result = formatImprovedPrompt(source);
-
-    expect(result.text).toBe(source);
-    expect(result.blocks).toEqual([{ type: 'paragraph', text: source }]);
+  it('retains the task and constraints without plain or Markdown template labels', () => {
+    const draft = '## Improved prompt\n1. Objective\nBuild a shop.\n\n## Requirements\n- React\n- Stripe\n\n**Constraints:** Stay under $500.\n**Output Format**: Show a table.';
+    expect(formatImprovedPrompt(draft).text).toBe('Build a shop.\n\n- React\n- Stripe\n\nStay under $500.\nShow a table.');
   });
 
-  it('preserves professional prompt sections and lists', () => {
-    const result = formatImprovedPrompt('Objective\nBuild a SaaS app.\n\nRequirements\n- React\n- Stripe');
-
-    expect(result.text).toContain('Objective');
-    expect(result.text).toContain('Build a SaaS app.');
-    expect(result.text).toContain('Requirements');
-    expect(result.text).toContain('- React');
-    expect(result.text).toContain('- Stripe');
-  });
-
-  it('normalizes structural XML prompt wrappers into professional headings', () => {
-    const result = formatImprovedPrompt(
-      '<task>Generate a practice set for Python string operations.</task>\n\n<constraints>\n- Beginner friendly\n</constraints>\n\n<output_format>Problem and solution for each item.</output_format>',
+  it('unwraps legacy Claude sections without inventing headings', () => {
+    const draft = '<task>Write Python exercises.</task><constraints>\nKeep them beginner friendly.\n</constraints>\n<output_format>Give a solution for each.</output_format>';
+    expect(formatImprovedPrompt(draft, 'claude').text).toBe(
+      'Write Python exercises.\n\nKeep them beginner friendly.\n\nGive a solution for each.',
     );
+  });
 
-    expect(result.text).not.toContain('<task>');
-    expect(result.text).not.toContain('<constraints>');
-    expect(result.text).not.toContain('<output_format>');
-    expect(result.text).toContain('Objective');
-    expect(result.text).toContain('Generate a practice set for Python string operations.');
-    expect(result.text).toContain('Constraints');
-    expect(result.text).toContain('- Beginner friendly');
-    expect(result.text).toContain('Output Format');
+  it('preserves short requests, terms, quotes and numbered steps exactly', () => {
+    const draft = 'Explain Objective-C\nContext matters here. Keep "Constraints: none" verbatim.\n3. Explain <task> tags.\n4. Keep <input type="text">.';
+    expect(formatImprovedPrompt(draft).text).toBe(draft);
+  });
+
+  it('keeps headings and XML inside source material, including indentation', () => {
+    const code = 'Review this example.\n```text\nObjective:\n  <task>Write a summary.</task>\n\n\nConstraints: none\n```\n~~~html\n<input>\n~~~';
+    expect(formatImprovedPrompt('## Objective\n' + code, 'gemini').text).toBe(code);
+  });
+
+  it.each(['gmail', 'linkedin'] as const)('keeps the %s communication format', (platform) => {
+    const text = '[SUBJECT] Design review\n[BODY] Team update\nObjective: Ship by Friday.';
+    expect(formatImprovedPrompt(text, platform).text).toBe(text);
+  });
+
+  it('does not offer an empty template as a usable prompt', () => {
+    expect(formatImprovedPrompt('Objective\n\nConstraints\nOutput Format').text).toBe('');
   });
 });

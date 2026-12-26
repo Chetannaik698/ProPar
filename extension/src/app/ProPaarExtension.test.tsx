@@ -33,11 +33,11 @@ it('reviews a ChatGPT draft above the dark bar and applies the result without se
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(rect);
   vi.spyOn(HTMLElement.prototype, 'getClientRects').mockReturnValue([rect] as unknown as DOMRectList);
 
-  const original = 'Plan a team meeting.';
+  const original = 'Plan a half hour team meeting for six.';
   const improved = 'Plan a 30-minute team meeting for six people.';
   const response: AnalysisResponse = {
     success: true,
-    analysis: { intent: 'Plan a meeting', missingContext: [], hiddenAssumptions: [], suggestions: [], improvedPrompt: improved },
+    analysis: { intent: 'Plan a meeting', missingContext: [], hiddenAssumptions: [], suggestions: [], improvedPrompt: 'Objective\n' + improved },
     meta: { provider: 'fixture', model: 'fixture', version: 'v1', creditsRemaining: 9 },
   };
   const sendMessage = vi.fn((_message: unknown, respond: (reply: unknown) => void) => {
@@ -102,6 +102,12 @@ it('reviews a ChatGPT draft above the dark bar and applies the result without se
       await act(() => new Promise<void>((resolve) => window.setTimeout(resolve, 50)));
       expect(getReplaceButton()).toBeDefined();
     }, { timeout: 3_000, interval: 5 });
+    expect(rootElement.querySelector('.prompt-box')?.textContent).toBe(improved);
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal('navigator', { clipboard: { writeText } });
+    const copy = [...rootElement.querySelectorAll('button')].find((button) => button.textContent?.trim() === 'Copy');
+    await runAction(() => copy?.click());
+    expect(writeText).toHaveBeenCalledWith(improved);
     const replace = getReplaceButton();
     await runAction(() => replace?.click());
     expect(textarea.value).toBe(improved);
@@ -175,6 +181,8 @@ it.each([
     expect(sendMessage).not.toHaveBeenCalled();
     const toggle = () => addListener.mock.calls[0][0]({ type: 'PROPAR_TOGGLE_POPUP' });
     await runAction(toggle);
+    await runAction(toggle);
+    expect(sendMessage).toHaveBeenCalledTimes(1);
     expect(bar.getAttribute('aria-expanded')).toBe('true');
     expect(shadow.querySelector('[role="dialog"]')).toBeTruthy();
     expect(sendMessage).toHaveBeenCalledWith(expect.objectContaining({ platform: adapter.id, prompt: 'Check my prompt' }), expect.any(Function));

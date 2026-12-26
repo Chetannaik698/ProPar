@@ -78,9 +78,25 @@ export function ProPaarExtension() {
     update();
     const unsubscribe = manager.subscribeToUpdates(update);
 
+    // Chrome can deliver both the command and a DOM key event. Opening is
+    // idempotent so one gesture never closes the panel or starts two reviews.
+    const openReview = () => {
+      if (syncDraft()) setIsPopupOpen(true);
+    };
+    const shortcut = (event: KeyboardEvent) => {
+      if (!event.isTrusted || event.isComposing || !event.altKey || event.shiftKey ||
+          event.ctrlKey || event.metaKey || (event.code !== 'KeyP' && event.key.toLowerCase() !== 'p')) return;
+      if (!platform.readComposer().trim()) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (!event.repeat) openReview();
+    };
+    if (showBar) window.addEventListener('keydown', shortcut, true);
+
     const handleMessage = (msg: unknown) => {
       if (typeof msg === 'object' && msg !== null && 'type' in msg && msg.type === 'PROPAR_TOGGLE_POPUP') {
-        toggleReview();
+        if (showBar) openReview();
+        else toggleReview();
       }
     };
 
@@ -92,10 +108,11 @@ export function ProPaarExtension() {
       if (typeof chrome !== 'undefined' && chrome.runtime?.onMessage) {
         chrome.runtime.onMessage.removeListener(handleMessage);
       }
+      window.removeEventListener('keydown', shortcut, true);
       unsubscribe();
       manager.unmount();
     };
-  }, [manager, showBar, syncDraft, toggleReview]);
+  }, [manager, platform, showBar, syncDraft, toggleReview]);
 
   useEffect(() => {
     if (isPopupOpen && iconPosition) {
