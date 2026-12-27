@@ -409,23 +409,23 @@ export class AnalysisService {
       chatgpt: [
         'Platform adapter: ChatGPT.',
         'State the desired outcome and the context that changes it. Add concrete constraints, success criteria, examples or validation only where the task benefits from them.',
-        'For complex input, use concise Markdown structure or delimiters to distinguish instructions from source material. Do not ask for hidden chain-of-thought.',
+        'For a multi-part or context-rich request, return a polished brief with clear Markdown sections such as Task, Context, Requirements, Deliverable and Validation. Include only relevant sections and user-supplied details. Do not ask for hidden chain-of-thought.',
       ],
       claude: [
         'Platform adapter: Claude.',
-        'Make the task and important constraints explicit. Use XML tags only when they help distinguish mixed instructions, long source text, examples or data; keep a simple request in prose.',
+        'Make the task and important constraints explicit. For a multi-part request, use a polished brief; use consistent XML tags such as task, context, requirements, input and output_format when they clarify mixed instructions, long source text, examples or data. Keep a simple request in prose.',
         'For long supplied context, organize the material and put the question or requested action after it when useful.',
       ],
       gemini: [
         'Platform adapter: Gemini.',
-        'Make the task specific and include relevant context, constraints and requested response shape. Add examples when they resolve a format or style ambiguity.',
+        'For a multi-part request, use clear, consistent sections for Task, Context, Requirements and Response format, including only sections that contain useful details. Add examples when they resolve a format or style ambiguity.',
         'For long context, organize the material and place the question after it when useful. Break work into stages only when sequence or separate deliverables matter.',
       ],
     }[platform];
 
     return [
       ...adapter,
-      'Use a natural, token-efficient prompt. Do not force headings, labels, a persona or a fixed template onto a simple request. Preserve the user’s meaning and requested output.',
+      'Use a polished, token-efficient brief for complex requests and direct professional wording for simple ones. Do not add empty sections, placeholders, or a persona just to make the prompt look structured. Preserve the user’s meaning and requested output.',
     ].join('\n');
   }
 

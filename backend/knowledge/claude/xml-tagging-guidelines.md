@@ -1,19 +1,67 @@
 ---
-title: When to Structure a Claude Prompt
+title: Structured Prompt Patterns for Claude
 platform: claude
 category: prompt-engineering
-tags: [claude, anthropic, xml, context, prompt-structure]
+tags: [claude, anthropic, xml, context, examples, output-format]
 ---
 
-# Claude prompt structure
+# Structure a Claude prompt when the task needs it
 
-Claude can use XML tags to distinguish prompt parts, especially when instructions are mixed with long source documents, examples, or multiple data blocks. Use clear, consistent names such as task, context, examples, or input only when those boundaries help.
+Claude prompting guidance recommends clear, direct instructions and explicit output requirements. XML tags can help when a prompt combines instructions with long source text, examples, or multiple data blocks. Keep simple tasks in clean prose. Tags and sections are useful boundaries, not decoration.
 
-A simple request can stay in ordinary prose. Do not wrap every prompt in a generic role, task, context, instructions, and output-format scaffold. Preserve user-provided markup as source content unless the user asks to change it.
+## Complex task with mixed material
 
-For long-context work, organize the supplied material and put the specific question or requested operation after it when useful. Make the evidence requirement explicit if the answer must be grounded in those documents.
+<task>
+[State the requested result.]
+</task>
 
-Use a concise example only when it conveys a format or judgment that is otherwise hard to describe. Add ordered stages only if the work genuinely depends on sequence.
+<context>
+[Give relevant background, audience, and constraints.]
+</context>
+
+<requirements>
+- [Include the important limits and conditions.]
+- [Say how to handle uncertainty or missing evidence, if relevant.]
+</requirements>
+
+<output_format>
+[Specify the needed structure, length, or format.]
+</output_format>
+
+<input>
+[Place user-provided source material here.]
+</input>
+
+Use only the tags that resolve a real boundary. Preserve the actual source text and remove sections that do not apply.
+
+## Long documents or evidence
+
+<context>
+[Place the supplied documents or excerpts here, organized by source.]
+</context>
+
+<task>
+[Ask the specific question or name the analysis after the material.]
+</task>
+
+<grounding>
+[Explain what claims must be supported and what to do if the documents do not answer the question.]
+</grounding>
+
+Put the question after long context when that makes the task easier to follow. Do not imply Claude can see a file or source that was not supplied.
+
+## Examples and exact formats
+
+Use a small, relevant example when it shows a style or output pattern that is difficult to describe. Keep examples distinct from the task input. State exact output constraints only when they matter. For a multi-stage workflow, list the stages only when sequence and completion checks are important.
+
+## Prompt quality checklist
+
+- Lead with the task and the useful result.
+- Keep necessary context distinct from instructions.
+- Preserve names, numbers, dates, negations, and user-supplied wording.
+- Explain unusual constraints when the reason helps Claude apply them.
+- Keep private reasoning requests out; ask for concise evidence or a rationale when wanted.
+- Do not add an arbitrary persona, generic policy block, or empty headings.
 
 ## Sources
 

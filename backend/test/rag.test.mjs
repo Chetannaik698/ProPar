@@ -98,7 +98,7 @@ test('routes each platform through the HTTP API and augments the provider reques
       assert.match(instructions, /followed the draft literally/);
       assert.match(instructions, /Preserve names, quantities, units, deadlines, negations/);
       assert.doesNotMatch(instructions, /section headings in this order/);
-      assert.match(request.contents[0].parts[0].text, /Use a natural, token-efficient prompt/);
+      assert.match(request.contents[0].parts[0].text, /Use a polished, token-efficient brief/);
     }
     assert.match(request.contents[0].parts[0].text, new RegExp(`Platform adapter: ${platform}`, 'i'));
   }

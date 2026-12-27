@@ -1,23 +1,64 @@
 ---
-title: Adaptive Prompt Patterns for ChatGPT
+title: Structured Prompt Patterns for ChatGPT
 platform: chatgpt
 category: prompt-patterns
-tags: [openai, chatgpt, task, context, examples, formatting]
+tags: [openai, chatgpt, structured-brief, context, constraints, output]
 ---
 
-# Choose a prompt pattern by task
+# Build a clear professional brief
 
-These patterns summarize useful options from OpenAI's prompt-engineering guidance. They are not a required template.
+OpenAI guidance supports explicit instructions, useful context, examples, and structured sections when they help the task. Use the patterns below as building blocks. Select and fill the sections that matter; do not paste every heading into every prompt.
 
-- **Direct request:** State the task and desired result in natural language.
-- **Request with source text:** State what to do, then clearly delimit the text when it could be mistaken for instructions.
-- **Complex brief:** Group the goal, relevant context, constraints, and requested deliverable with short headings.
-- **Exact output shape:** Name required fields or show a compact example. Use a schema only when the output must be machine-readable or exact.
-- **Grounded answer:** Identify the supplied sources to use and how to handle missing evidence.
-- **Reasoning task:** State the objective, decision criteria, constraints, and desired conclusion. Ask for a concise rationale or checks if useful; do not prescribe hidden reasoning.
-- **Long input:** Put the relevant material in a readable order and make the question or requested action unambiguous.
+## Multi-part request
 
-Examples and delimiters should solve a real ambiguity. Keep a simple prompt simple.
+Use a compact brief when the user gives several requirements, context facts, or success conditions.
+
+Task
+[State the outcome the user wants.]
+
+Context
+[Include relevant background, audience, source material, or current state.]
+
+Requirements
+- [Preserve each material constraint or dependency.]
+- [State the decisions the model may make and what it must not assume.]
+
+Deliverable
+[Describe the requested output, format, and level of detail.]
+
+Validation
+[Add a check only when correctness depends on it.]
+
+Omit sections that have no useful content. Write each section with the user's real details, not placeholders.
+
+## Analyze supplied material
+
+Task
+[Name what to inspect and the decision or answer needed.]
+
+Source material
+[Clearly delimit the text, data, or document excerpts.]
+
+Focus
+[Point to the claims, fields, tradeoffs, or risks that matter.]
+
+Output
+[Specify a summary, comparison, recommendation, or evidence table if the user needs one.]
+
+Grounding
+[Say whether to rely only on supplied material and how to report missing evidence.]
+
+## Exact output or transformation
+
+State the operation, preserve the supplied input, and define the output shape only as precisely as needed. If exact consistency is hard to express, show one small representative example. Do not add a schema or examples when ordinary language is enough.
+
+## Reasoning and planning
+
+State the goal, decision criteria, constraints, and requested conclusion. For work where the order matters, identify the necessary stages and final check. Ask for a concise rationale or evidence when useful; do not request hidden chain-of-thought.
+
+## Context placement
+
+For long context, separate instructions from source material with readable headings or delimiters. Keep the final question clear and close to the material it refers to. Do not turn API roles, model settings, or prompt caching advice into instructions for a normal ChatGPT conversation.
 
 ## Source
 
