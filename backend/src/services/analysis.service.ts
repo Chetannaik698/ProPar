@@ -409,16 +409,16 @@ export class AnalysisService {
       chatgpt: [
         'Platform adapter: ChatGPT.',
         'State the desired outcome and the context that changes it. Add concrete constraints, success criteria, examples or validation only where the task benefits from them.',
-        'For a multi-part or context-rich request, write a polished brief in natural paragraphs and use concise bullets only for distinct requirements or deliverables. Avoid Markdown headings and generic labels such as Task or Context unless the user requested them. Do not ask for hidden chain-of-thought.',
+        'For a multi-part or context-rich request, write a polished brief in natural paragraphs and complete sentences. Do not use Markdown headings, bold text, bullets, numbered lists or generic labels such as Task or Context unless the user requested them. Do not ask for hidden chain-of-thought.',
       ],
       claude: [
         'Platform adapter: Claude.',
-        'Make the desired result and important constraints explicit. Use a polished brief with natural paragraphs; use concise bullets for distinct requirements. Avoid generic headings and XML tags unless the user requested them.',
+        'Make the desired result and important constraints explicit in natural paragraphs. Avoid headings, bold text, bullets, numbered lists and XML tags unless the user requested them.',
         'For long supplied context, organize the material clearly and put the requested action after it when useful.',
       ],
       gemini: [
         'Platform adapter: Gemini.',
-        'For a multi-part request, write a natural, polished brief and use concise bullets when separate requirements or deliverables need to be easy to scan. Avoid generic headings unless the user requested them. Add examples when they resolve a format or style ambiguity.',
+        'For a multi-part request, write a natural, polished brief in complete sentences. Avoid headings, bold text, bullets, numbered lists and generic labels unless the user requested them. Add examples when they resolve a format or style ambiguity.',
         'For long context, organize the material and place the question after it when useful. Break work into stages only when sequence or separate deliverables matter.',
       ],
     }[platform];

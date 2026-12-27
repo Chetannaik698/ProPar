@@ -1,16 +1,41 @@
 const framing = /^ {0,3}(?:#{1,6}[ \t]+)?(?:\*\*|__)?(?:improved|revised|final)[ \t]+prompt(?:\*\*|__)?[ \t]*(?::[ \t]*|$)/i;
 const templateLabel = /^ {0,3}(?:#{1,6}[ \t]+)?(?:\d+[.)][ \t]+)?(?:\*\*|__)?(?:objective|goal|task|role|background|context|instructions|requirements|constraints|expected deliverables|deliverables|output format|success criteria|professional expectations)(?:\*\*|__)?[ \t]*:?[ \t]*$/i;
-const genericPromptHeading = /^ {0,3}#{1,6}[ \t]+(?:\*\*|__)?(?:task|context|requirements|deliverable|validation|response format|output format|objective|goal)(?:\*\*|__)?[ \t]*:?[ \t]*$/i;
+const genericPromptHeading = /^ {0,3}(?:#{1,6}[ \t]+)?(?:\*\*|__)?(?:task|context|requirements|deliverable|validation|response format|output format|objective|goal)(?:\*\*|__)?[ \t]*:?[ \t]*$/i;
 
 function removeGenericPromptHeadings(lines: string[]): string[] {
   let insideFence = false;
-  return lines.filter((line) => {
+  let previousWasListItem = false;
+  const cleaned: string[] = [];
+  for (const line of lines) {
     if (/^\s*(```|~~~)/.test(line)) {
       insideFence = !insideFence;
-      return true;
+      cleaned.push(line);
+      previousWasListItem = false;
+      continue;
     }
-    return insideFence || !genericPromptHeading.test(line);
-  });
+    if (insideFence) {
+      cleaned.push(line);
+      continue;
+    }
+    if (genericPromptHeading.test(line) || /^ {0,3}#{1,6}[ \t]+/.test(line)) {
+      previousWasListItem = false;
+      continue;
+    }
+
+    const listItem = line.match(/^\s*[-*+]\s+(.+)$/);
+    if (listItem) {
+      let content = listItem[1]!.replace(/^\*\*([^*\n]+):\*\*\s*/, '').trim();
+      content = content.replace(/\*\*([^*\n]+)\*\*/g, '$1').replace(/__([^_\n]+)__/g, '$1');
+      if (previousWasListItem && cleaned.length > 0) cleaned[cleaned.length - 1] = `${cleaned[cleaned.length - 1]!.trimEnd()} ${content}`;
+      else cleaned.push(content);
+      previousWasListItem = true;
+      continue;
+    }
+
+    previousWasListItem = false;
+    cleaned.push(line.replace(/\*\*([^*\n]+)\*\*/g, '$1').replace(/__([^_\n]+)__/g, '$1'));
+  }
+  return cleaned;
 }
 
 export function cleanPromptText(value: string, platform: string): string {
