@@ -3,8 +3,10 @@
 import Link from "next/link";
 import UserLayout from "@/components/UserLayout";
 import { CreditCard, ShieldAlert, Award } from "lucide-react";
+import { useAuth } from "@/components/AuthContext";
 
 export default function AccountPage() {
+  const { user } = useAuth();
   return (
     <UserLayout>
       <div className="space-y-8">
@@ -27,7 +29,7 @@ export default function AccountPage() {
               <div>
                 <p className="text-[15px] font-bold text-[#0B0D12]">ProPaar account</p>
                 <p className="text-[13px] text-[#8A8F98] mt-0.5">
-                  Includes 10 review credits for your account. Credits do not reset.
+                  {user?.usage?.unlimited ? "Unlimited reviews are enabled for this account." : "Includes 10 review credits for your account. Credits do not reset."}
                 </p>
               </div>
               <Link href="/dashboard" className="rounded-xl bg-ink px-4 py-2 text-sm text-white">View usage</Link>

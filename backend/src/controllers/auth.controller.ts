@@ -193,7 +193,7 @@ export const verifyMagicLink = async (req: Request, res: Response): Promise<void
         name: user.name,
         avatarUrl: user.avatarUrl,
         provider: user.provider,
-        usage: summarizeUsage(user.reviews),
+        usage: summarizeUsage(user.reviews, user.email),
       },
     });
   } catch (error) {
@@ -260,7 +260,7 @@ export const googleAuth = async (req: Request, res: Response): Promise<void> => 
         provider: user.provider,
         owner: isOwner({ email: user.email, googleVerified: true }, user),
         style: summarizeStyle(user),
-        usage: summarizeUsage(user.reviews),
+        usage: summarizeUsage(user.reviews, user.email),
       },
     });
   } catch (error) {
@@ -330,7 +330,7 @@ export const appleAuth = async (req: Request, res: Response): Promise<void> => {
         name: user.name,
         avatarUrl: user.avatarUrl,
         provider: user.provider,
-        usage: summarizeUsage(user.reviews),
+        usage: summarizeUsage(user.reviews, user.email),
       },
     });
   } catch (error) {
@@ -406,7 +406,7 @@ export const microsoftAuth = async (req: Request, res: Response): Promise<void> 
         name: user.name,
         avatarUrl: user.avatarUrl,
         provider: user.provider,
-        usage: summarizeUsage(user.reviews),
+        usage: summarizeUsage(user.reviews, user.email),
       },
     });
   } catch (error) {
@@ -450,7 +450,7 @@ export const getMe = async (req: Request, res: Response): Promise<void> => {
         isEmailVerified: user.isEmailVerified,
         owner: isOwner(req.user, user),
         style: summarizeStyle(user),
-        usage: summarizeUsage(user.reviews),
+        usage: summarizeUsage(user.reviews, user.email),
       },
     });
   } catch (error) {
@@ -644,7 +644,7 @@ export const login = async (req: Request, res: Response): Promise<void> => {
         name: user.name,
         avatarUrl: user.avatarUrl,
         provider: user.provider,
-        usage: summarizeUsage(user.reviews),
+        usage: summarizeUsage(user.reviews, user.email),
         isEmailVerified: user.isEmailVerified,
       },
     });
@@ -698,7 +698,7 @@ export const verifyEmail = async (req: Request, res: Response): Promise<void> =>
         name: user.name,
         avatarUrl: user.avatarUrl,
         provider: user.provider,
-        usage: summarizeUsage(user.reviews),
+        usage: summarizeUsage(user.reviews, user.email),
         isEmailVerified: true,
       },
     });

@@ -43,14 +43,14 @@ export function AnalysisCard({ onClose, autoAnalyze = false, hasDraft = true, pl
 
   const profile = typeof account === 'object' ? account : null;
   const remaining = creditsRemaining ?? profile?.remaining;
-  const canReview = !!profile && (remaining ?? 0) > 0;
+  const canReview = !!profile && (profile.unlimited === true || (remaining ?? 0) > 0);
   useEffect(() => {
     if (canReview && autoAnalyze && phase === 'idle' && !error) {
       void start(undefined, profile?.styleEnabled === true);
     }
   }, [canReview, autoAnalyze, error, phase, profile?.styleEnabled, start]);
 
-  if (!profile || (remaining === 0 && phase === 'idle')) {
+  if (!profile || (remaining === 0 && !profile.unlimited && phase === 'idle')) {
     const signedOut = account === 'signed-out';
     const unavailable = account === 'unavailable';
     return (

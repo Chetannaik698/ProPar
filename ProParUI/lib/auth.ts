@@ -60,6 +60,7 @@ export interface Usage {
   total: number;
   remaining: number;
   used: number;
+  unlimited?: boolean;
   averageScore: number | null;
   activity: { completedAt: string; platform: ReviewPlatform; score: number }[];
 }

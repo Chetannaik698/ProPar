@@ -26,7 +26,7 @@ function render(account: AccountState) {
     } else fallback();
     document.querySelector('#name')!.textContent = account.name;
     profile.hidden = false;
-    balance.textContent = account.remaining + ' of ' + account.total + ' credits left';
+    balance.textContent = account.unlimited ? 'Unlimited review credits' : account.remaining + ' of ' + account.total + ' credits left';
   }
 }
 

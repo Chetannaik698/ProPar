@@ -30,7 +30,7 @@ export function AnalysisShell({ onClose, children, platform, profile, remaining 
           <ProPaarMark className="h-6 w-6 shrink-0" />
           <div>
             <p className="analysis-shell-eyebrow">{eyebrow}</p>
-            <h1 className="analysis-shell-title">{remaining === undefined ? title : remaining + (remaining === 1 ? ' credit left' : ' credits left')}</h1>
+            <h1 className="analysis-shell-title">{profile?.unlimited ? 'Unlimited reviews' : remaining === undefined ? title : remaining + (remaining === 1 ? ' credit left' : ' credits left')}</h1>
           </div>
         </a>
 

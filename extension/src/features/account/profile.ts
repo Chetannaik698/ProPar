@@ -4,6 +4,7 @@ export interface Profile {
   remaining: number;
   total: number;
   styleEnabled?: boolean;
+  unlimited?: boolean;
 }
 
 export type AccountState = Profile | 'signed-out' | 'unavailable' | 'loading';
@@ -23,11 +24,11 @@ export async function getProfile(): Promise<AccountState> {
     if (response.status === 401) return 'signed-out';
     const { user } = await response.json() as {
       user: Omit<Profile, 'remaining' | 'total' | 'styleEnabled'> & {
-        usage: Pick<Profile, 'remaining' | 'total'>;
+        usage: Pick<Profile, 'remaining' | 'total' | 'unlimited'>;
         style?: { enabled?: boolean };
       };
     };
-    return { name: user.name, avatarUrl: user.avatarUrl, remaining: user.usage.remaining, total: user.usage.total, styleEnabled: user.style?.enabled === true };
+    return { name: user.name, avatarUrl: user.avatarUrl, remaining: user.usage.remaining, total: user.usage.total, styleEnabled: user.style?.enabled === true, ...(user.usage.unlimited ? { unlimited: true } : {}) };
   } catch {
     return 'unavailable';
   }

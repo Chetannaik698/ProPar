@@ -63,20 +63,20 @@ function Insights({ usage }: { usage: Usage }) {
           <div className={s.orbits} aria-hidden="true" />
           <div className={s.row}>
             <h2><Coins size={18} /> Credits left</h2>
-            <span className={s.tag}>{total} total</span>
+            <span className={s.tag}>{usage.unlimited ? "Unlimited" : `${total} total`}</span>
           </div>
-          <div className={s.value}>{remaining} <span>/ {total}</span></div>
-          <div className={s.meter} aria-hidden="true">
+          <div className={s.value}>{usage.unlimited ? "Unlimited" : <>{remaining} <span>/ {total}</span></>}</div>
+          {!usage.unlimited && <div className={s.meter} aria-hidden="true">
             {Array.from({ length: total }, (_, index) => <i key={index} className={index < remaining ? s.available : ""} />)}
-          </div>
-          <p>{remaining === 0 ? "All review credits used." : "One credit per completed review. No daily reset."}</p>
+          </div>}
+          <p>{usage.unlimited ? "This account can run unlimited reviews." : remaining === 0 ? "All review credits used." : "One credit per completed review. No daily reset."}</p>
         </article>
         <article className={s.panel}>
           <div className={s.row}>
             <h2><TrendingUp size={18} /> Average prompt score</h2>
             <details className={s.tip}>
               <summary aria-label="About the prompt score"><Info size={16} /></summary>
-              <p>ProPaar rates the clarity and context of your original draft on a scale of 0 to 100. This is the mean of your completed reviews.</p>
+              <p>ProPaar rates the clarity and context of your original draft on a scale of 0 to 100. This is the mean of the completed reviews in your saved activity.</p>
             </details>
           </div>
           <div className={s.value}>{averageScore ?? "—"} <span>/ 100</span></div>
@@ -117,7 +117,7 @@ function Insights({ usage }: { usage: Usage }) {
         </article>
         <article className={s.panel}>
           <div className={s.row}><h2>Reviews by platform</h2></div>
-          <p>{used} {used === 1 ? "credit" : "credits"} used across all platforms</p>
+          <p>{usage.unlimited ? "Activity shows the latest 1,000 reviews." : `${used} ${used === 1 ? "credit" : "credits"} used across all platforms`}</p>
           <div className={s.platforms}>
             {ids.map(id => {
               const count = activity.filter(review => review.platform === id).length;
