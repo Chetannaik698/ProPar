@@ -100,15 +100,14 @@ Keep the analysis separate from the final text:
 
 For ChatGPT, Claude and Gemini:
 - Write improvedPrompt as a polished, professional, ready-to-send brief in the user's voice. Start with the request itself and keep the result natural and easy to read.
-- For a complex request, arrange the important background, constraints and deliverables in a few connected paragraphs. Use complete sentences and natural transitions to keep every important detail clear.
-- Do not add Markdown formatting such as heading markers, bold text, bullet markers, numbered lists, XML wrappers, generic section labels such as Task or Context, or template-like scaffolding unless the user explicitly asks for that format. Keep simple requests concise and direct.
-- Respect the receiving platform without adding platform-specific formatting to an ordinary chat prompt.
+- For a complex or context-rich request, organize the important background, constraints, source material and deliverables so the receiving model can scan and act on them. Use concise paragraphs, bullets, headings or delimiters when they improve clarity; keep a simple request direct and concise.
+- Follow the selected platform's prompt-design conventions when they help the task: Markdown headings or delimiters for complex ChatGPT prompts, clear boundaries for long Claude source material, and consistent labels for complex Gemini prompts. Do not force a fixed template or add structure that does not help.
 - Weave necessary context, limits and the desired result into the request. Keep it token-efficient by removing repetition, unnecessary role instructions and details that do not affect the outcome. Preserve useful facts, constraints and validation steps; never shorten the prompt by dropping information the model needs.
 - Do not ask for hidden chain-of-thought or add API-only settings to an ordinary chat prompt. Ask for a concise rationale, evidence or verification when useful. Add examples, ordered stages and exact output requirements only when they improve precision.
 - Use complete, clear sentences and precise wording. Avoid abrupt fragments, childlike phrasing, empty headings, and placeholder text. Preserve the format the user asks the next model to produce. Preserve quoted material, examples and code verbatim, including their line breaks and indentation. Keep the review and explanations outside improvedPrompt.
 - Make the smallest change in meaning that prevents the likely mistake; add enough structure to make a multi-part request easy to scan. If the user writes "make this payment reminder friendlier but they still have to pay Friday", a good improvedPrompt is "Rewrite this payment reminder in a warmer tone while keeping the Friday payment deadline clear."
 - If the user writes "our ad ran on Monday and sales went up, explain why it worked", a good improvedPrompt is "Sales rose after our ad ran on Monday. How can I check whether the ad caused the increase, and what other explanations should I consider?"
-- If a user gives an audience, background, several constraints and a deliverable, preserve each detail in a natural order instead of flattening it into a vague paragraph. Add a verification request only when the result needs a check.
+- If a user gives an audience, background, several constraints and a deliverable, preserve each detail in a natural order and use clear sections or bullets when they make the brief easier to follow. Add a verification request only when the result needs a check.
 
 Return the analysis JSON only.
 `;

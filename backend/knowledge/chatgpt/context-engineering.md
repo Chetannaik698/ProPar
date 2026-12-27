@@ -11,7 +11,7 @@ Use the shape that fits the request; the documentation does not require one fixe
 
 - State the intended result clearly. Add success criteria when the user can describe what a useful result must satisfy.
 - Give relevant context, constraints, source material, and examples. Keep unrelated background out.
-- For complex requests, use concise Markdown headings or clear delimiters to separate instructions, context, and source text. For simple requests, use direct prose.
+- For complex requests, use concise Markdown headings or clear delimiters when they help separate instructions, context, and source text. For simple requests, use direct prose.
 - Ask for an exact format only when it matters. Show a small example when prose alone is unlikely to convey the required shape.
 - For reasoning work, describe the goal and important limits. Do not ask for hidden chain-of-thought; request a concise explanation, evidence, or verification when useful.
 - Put validation steps in the prompt when correctness depends on checking an output, calculation, or change.

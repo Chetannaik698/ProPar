@@ -5,7 +5,7 @@ category: context-engineering
 tags: [intent, context, constraints, output, structure, token-efficiency]
 ---
 
-Build a polished brief around the result the user needs. A professional prompt makes the task, relevant context, requirements, and requested output easy to scan. For a multi-part or context-rich task, use short section headings or clear delimiters by default. Keep a simple request concise, but word it cleanly and precisely.
+Build a polished brief around the result the user needs. A professional prompt makes the task, relevant context, requirements, and requested output easy to scan. For a multi-part or context-rich task, use short section headings, bullets or clear delimiters when they improve clarity. Keep a simple request concise, but word it cleanly and precisely.
 
 ## Choose the useful sections
 
@@ -20,9 +20,9 @@ Use the relevant sections, not an empty universal template. Replace placeholders
 
 ## Match structure to the platform
 
-- For ChatGPT, use concise Markdown headings or delimiters to distinguish task, context, source text, and requirements in a complex brief.
-- For Claude, use clear XML tags when separate instructions, long context, examples, or data blocks need boundaries. Put a long-context question after the supplied material when useful.
-- For Gemini, use specific instructions and consistent section labels; organize long context and place the question after it when useful.
+- For ChatGPT, use concise Markdown headings or delimiters when they help distinguish task, context, source text, and requirements in a complex brief.
+- For Claude, use clear delimiters or XML tags when separate instructions, long context, examples, or data blocks need boundaries. Put a long-context question after the supplied material when useful.
+- For Gemini, use specific instructions and consistent section labels when they improve scanability; organize long context and place the question after it when useful.
 
 ## Keep prompts professional and efficient
 
