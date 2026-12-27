@@ -409,16 +409,16 @@ export class AnalysisService {
       chatgpt: [
         'Platform adapter: ChatGPT.',
         'State the desired outcome and the context that changes it. Add concrete constraints, success criteria, examples or validation only where the task benefits from them.',
-        'For a multi-part or context-rich request, return a polished brief with clear Markdown sections such as Task, Context, Requirements, Deliverable and Validation. Include only relevant sections and user-supplied details. Do not ask for hidden chain-of-thought.',
+        'For a multi-part or context-rich request, write a polished brief in natural paragraphs and use concise bullets only for distinct requirements or deliverables. Avoid Markdown headings and generic labels such as Task or Context unless the user requested them. Do not ask for hidden chain-of-thought.',
       ],
       claude: [
         'Platform adapter: Claude.',
-        'Make the task and important constraints explicit. For a multi-part request, use a polished brief; use consistent XML tags such as task, context, requirements, input and output_format when they clarify mixed instructions, long source text, examples or data. Keep a simple request in prose.',
-        'For long supplied context, organize the material and put the question or requested action after it when useful.',
+        'Make the desired result and important constraints explicit. Use a polished brief with natural paragraphs; use concise bullets for distinct requirements. Avoid generic headings and XML tags unless the user requested them.',
+        'For long supplied context, organize the material clearly and put the requested action after it when useful.',
       ],
       gemini: [
         'Platform adapter: Gemini.',
-        'For a multi-part request, use clear, consistent sections for Task, Context, Requirements and Response format, including only sections that contain useful details. Add examples when they resolve a format or style ambiguity.',
+        'For a multi-part request, write a natural, polished brief and use concise bullets when separate requirements or deliverables need to be easy to scan. Avoid generic headings unless the user requested them. Add examples when they resolve a format or style ambiguity.',
         'For long context, organize the material and place the question after it when useful. Break work into stages only when sequence or separate deliverables matter.',
       ],
     }[platform];
