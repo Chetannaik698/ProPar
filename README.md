@@ -8,7 +8,9 @@ On ChatGPT, Claude, and Gemini, type or paste a prompt to reveal the ProPaar bar
 
 ## Accounts and credits
 
-Each signed-in account has 10 review credits shared across all five platforms and all installations. One completed review or regeneration uses one credit. Clarification questions and failed requests leave the balance unchanged. There is no daily or monthly reset. The dashboard shows completed reviews, their timestamps, platforms and scores. The account record excludes prompt and answer text. In Settings, users can optionally let ProPaar use up to six recent messages from the currently open ChatGPT, Claude, or Gemini conversation during a review and learn recurring style tags. Conversation text is sent for analysis but not saved by ProPaar; a few style tags from up to six completed reviews are retained, and only recurring traits shape later prompts.
+Standard accounts get 5 review credits per day, shared across all five platforms and all installations. The balance resets at midnight Pacific time (`America/Los_Angeles`) to match the Gemini quota. Unused credits expire. Each completed review or regeneration uses one credit for the day it started. Clarification questions and failed requests leave the balance unchanged.
+
+The dashboard keeps review history, timestamps, platforms and scores across daily resets. The account record excludes prompt and answer text. In Settings, users can optionally let ProPaar use up to six recent messages from the currently open ChatGPT, Claude, or Gemini conversation during a review and learn recurring style tags. ProPaar sends the conversation for analysis without saving the text. It retains a few style tags from up to six completed reviews, and only recurring traits shape later prompts.
 
 The website includes a Gemini-powered product help assistant. Signed-in users can send feedback from their dashboard. The private owner analytics page is available only to the verified Google account configured as the product owner.
 

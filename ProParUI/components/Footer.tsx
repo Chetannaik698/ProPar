@@ -5,7 +5,7 @@ const COLUMNS = [
     title: "Product",
     links: [
       { label: "Features", href: "#how-propaar-thinks" },
-      { label: "Workflow", href: "#workflow" },
+      { label: "How to use", href: "/#how-to-use" },
       { label: "Platforms", href: "#platforms" },
       { label: "Pricing", href: "#pricing" },
     ],

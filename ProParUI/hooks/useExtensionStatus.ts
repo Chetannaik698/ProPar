@@ -30,10 +30,11 @@ export function useExtensionStatus() {
     };
 
     const handleMessage = (event: MessageEvent) => {
-      if (event.source === window && event.data?.type === "PROPAR_EXTENSION_INSTALLED") finish(true);
+      if (event.source === window && event.origin === window.location.origin && event.data?.type === "PROPAR_EXTENSION_INSTALLED") finish(true);
     };
 
     const checkExtension = () => {
+      if (document.hidden) return;
       window.clearTimeout(timeout);
       const id = ++checkId;
       timeout = window.setTimeout(() => finish(false), 1000);
@@ -53,12 +54,10 @@ export function useExtensionStatus() {
     window.addEventListener("focus", checkExtension);
     document.addEventListener("visibilitychange", checkExtension);
     checkExtension();
-    const interval = window.setInterval(checkExtension, 3000);
 
     return () => {
       checkId++;
       window.clearTimeout(timeout);
-      window.clearInterval(interval);
       window.removeEventListener("message", handleMessage);
       window.removeEventListener("focus", checkExtension);
       document.removeEventListener("visibilitychange", checkExtension);

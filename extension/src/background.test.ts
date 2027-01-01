@@ -20,22 +20,22 @@ it('uses the website session for profile and analysis and reuses the request ID 
     const avatarUrl = 'https://lh3.googleusercontent.com/avatar';
     const user = {
       name: 'Sam', avatarUrl, email: 'private@example.test', id: 'private',
-      usage: { total: 10, remaining: 9, activity: [] },
+      usage: { total: 5, remaining: 4, activity: [] },
     };
     fetchMock.mockResolvedValueOnce(Response.json({ user }));
     await expect(send({ type: 'PROPAR_GET_PROFILE' })).resolves.toEqual({
-      name: 'Sam', avatarUrl, total: 10, remaining: 9,
+      name: 'Sam', avatarUrl, total: 5, remaining: 4, styleEnabled: false,
     });
     expect(String(fetchMock.mock.calls[0][0])).toMatch(/\/api\/v1\/auth\/me$/);
     expect(fetchMock.mock.calls[0][1]).toMatchObject({ credentials: 'include', cache: 'no-store' });
     fetchMock.mockResolvedValueOnce(Response.json({}, { status: 401 }));
     await expect(send({ type: 'PROPAR_GET_PROFILE' })).resolves.toBe('signed-out');
     fetchMock.mockResolvedValueOnce(Response.json({}, { status: 503 }));
-    fetchMock.mockResolvedValueOnce(Response.json({ analysis: {}, meta: { creditsRemaining: 8 } }));
+    fetchMock.mockResolvedValueOnce(Response.json({ analysis: {}, meta: { creditsRemaining: 3 } }));
     vi.useFakeTimers();
     const pending = send({ type: 'PROPAR_ANALYZE', platform: 'chatgpt', prompt: 'A sample draft' });
     await vi.advanceTimersByTimeAsync(2000);
-    await expect(pending).resolves.toMatchObject({ ok: true, data: { meta: { creditsRemaining: 8 } } });
+    await expect(pending).resolves.toMatchObject({ ok: true, data: { meta: { creditsRemaining: 3 } } });
     const requests = fetchMock.mock.calls.slice(2).map(call => call[1] as RequestInit);
     expect(requests).toHaveLength(2);
     expect(requests[0].credentials).toBe('include');

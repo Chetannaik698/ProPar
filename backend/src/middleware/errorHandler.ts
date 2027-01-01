@@ -95,9 +95,8 @@ export const errorHandler = (
 
   // Log error for debugging
   console.error('❌ Error:', {
-    message: err.message,
-    stack: err.stack,
-    url: req.url,
+    ...(process.env['NODE_ENV'] === 'development' ? { message: err.message, stack: err.stack } : {}),
+    url: req.path,
     method: req.method,
     ip: req.ip,
     statusCode,

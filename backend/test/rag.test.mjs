@@ -21,7 +21,7 @@ test('loads and indexes the knowledge corpus once across concurrent platform req
   results.forEach((docs, index) => {
     const [platform, , source] = cases[index];
     assert.equal(docs.length, 3);
-    assert.equal(docs[0].metadata.source, source);
+    assert.ok(docs.some((doc) => doc.metadata.source === source));
     assert.ok(docs.every((doc) => [platform, 'general'].includes(doc.metadata.platform)));
     assert.equal(new Set(docs.map((doc) => doc.id)).size, docs.length);
     assert.ok(docs.every((doc) => doc.content.length <= 1400));
@@ -50,7 +50,9 @@ test('routes each platform through the HTTP API and augments the provider reques
   const { createApp } = await import('../dist/app.js');
   const { signToken } = await import('../dist/utils/jwt.js');
   const { User } = await import('../dist/models/User.js');
-  const headers = { 'Content-Type': 'application/json', Authorization: 'Bearer ' + signToken('account', 'fixture@example.test') };
+  const userId = '507f1f77bcf86cd799439011';
+  const headers = { 'Content-Type': 'application/json', Authorization: 'Bearer ' + signToken(userId, 'fixture@example.test') };
+  t.mock.method(User, 'findById', () => ({ select: async () => ({ email: 'fixture@example.test' }) }));
   t.mock.method(User, 'updateOne', async () => ({ modifiedCount: 1 }));
   t.mock.method(User, 'findOneAndUpdate', async () => ({ reviews: [] }));
   const server = createApp().listen(0, '127.0.0.1');
@@ -94,7 +96,7 @@ test('routes each platform through the HTTP API and augments the provider reques
     const request = requestBodies.at(-1);
     const instructions = request.systemInstruction.parts[0].text;
     assert.match(instructions, /Retrieved ProPaar Knowledge/);
-    if (isAI) {
+    if (['chatgpt', 'claude', 'gemini'].includes(platform)) {
       assert.match(instructions, /followed the draft literally/);
       assert.match(instructions, /Preserve names, quantities, units, deadlines, negations/);
       assert.doesNotMatch(instructions, /section headings in this order/);

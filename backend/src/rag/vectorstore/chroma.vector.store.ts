@@ -15,7 +15,8 @@ export class ChromaVectorStore implements VectorStore {
   public async search(
     _queryEmbedding: number[],
     _topK: number,
-    _filter?: Record<string, unknown>
+    _filter?: Record<string, unknown>,
+    _queryText?: string
   ): Promise<VectorSearchResult[]> {
     console.info(`[ChromaVectorStore] Querying ${this.collectionName}`);
     return [];

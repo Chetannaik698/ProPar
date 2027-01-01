@@ -1,10 +1,11 @@
 import { z } from 'zod';
 import { GeminiProvider } from '../providers/gemini.provider.js';
+import { REVIEW_LIMIT } from './credits.service.js';
 
 const gemini = new GeminiProvider(700);
 
 const guide = [
-  [/credit|limit|price|cost|free|reset|pay/i, 'Most signed-in accounts start with 10 free review credits across all sites and installs. Some accounts have custom limits; the Dashboard shows the account balance. A completed review costs one. Clarifications and failed reviews cost zero. Help chat is free.'],
+  [/credit|limit|price|cost|free|reset|pay/i, `Most accounts get ${REVIEW_LIMIT} free review credits per day across all sites and installs. The balance resets at midnight Pacific time and unused credits expire. Each completed review or regeneration costs one credit. Clarifications, failed reviews and help chat are free. Check your dashboard for your balance.`],
   [/keyboard|shortcut|alt|review bar|not working/i, 'In ChatGPT, Claude or Gemini on desktop Chrome, type a draft and press Alt+P or select Review prompt in the bottom bar. This starts a review without sending your message. If it fails, refresh the tab, check site access in chrome://extensions and check the ProPaar shortcut in chrome://extensions/shortcuts.'],
   [/install|start|sign|login|account|add to chrome/i, 'Sign in on the ProPaar website, open Dashboard and select Add to Chrome. Use the same Chrome profile and refresh any open AI tabs. Open the extension profile to return to Dashboard.'],
   [/style|learn|personal|remember|train/i, 'Open Settings and turn on Learn from my usage. ProPaar can use up to six recent messages from the currently open ChatGPT, Claude or Gemini conversation and learns from your helpful/needs-work ratings. It stores compact style tags and feedback categories, not prompt or response text in the learning profile. Turn it off or reset it to clear the learned profile. Your current request takes priority.'],

@@ -58,11 +58,11 @@ export function AnalysisCard({ onClose, autoAnalyze = false, hasDraft = true, pl
         <section className="state-view empty-state" role="status">
           {account === 'loading' ? <p className="state-description">Checking your credits…</p> : (
             <>
-              <h2 className="state-title">{signedOut ? 'Sign in to ProPaar' : unavailable ? 'Account unavailable' : 'You’ve used all 10 credits'}</h2>
+              <h2 className="state-title">{signedOut ? 'Sign in to ProPaar' : unavailable ? 'Account unavailable' : `You’ve used all ${profile?.total} credits today`}</h2>
               <p className="state-description">
                 {signedOut ? 'Sign in on the ProPaar website in this Chrome profile. Then return here to review your draft.'
                   : unavailable ? 'We couldn’t check your balance. Your draft hasn’t been sent.'
-                  : 'Your review credits are used. See your prompt scores and activity in the dashboard.'}
+                  : 'Your credits reset at midnight Pacific time. You can still view your scores and activity in the dashboard.'}
               </p>
               {!unavailable && <a className="primary-action" target="_blank" rel="noopener noreferrer" href={signedOut ? loginUrl : dashboardUrl}>
                 {signedOut ? 'Sign in' : 'View dashboard'}

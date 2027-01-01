@@ -24,8 +24,8 @@ export class RetrievalService {
     const [platformResults, generalResults] = await Promise.all([
       platformKey === 'general'
         ? []
-        : this.vectorStore.search(queryEmbedding, topK * 3, { platform: platformKey }),
-      this.vectorStore.search(queryEmbedding, topK * 3, { platform: 'general' }),
+        : this.vectorStore.search(queryEmbedding, topK * 3, { platform: platformKey }, searchQuery),
+      this.vectorStore.search(queryEmbedding, topK * 3, { platform: 'general' }, searchQuery),
     ]);
 
     const eligible = [...platformResults, ...generalResults]

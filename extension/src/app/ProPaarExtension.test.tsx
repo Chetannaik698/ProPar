@@ -7,7 +7,7 @@ import { ProPaarExtension } from './ProPaarExtension';
 
 vi.mock('../features/account/profile', async (importOriginal) => ({
   ...await importOriginal<typeof import('../features/account/profile')>(),
-  getProfile: () => Promise.resolve({ name: 'Sam', remaining: 10, total: 10, avatarUrl: 'https://lh3.googleusercontent.com/avatar' }),
+  getProfile: () => Promise.resolve({ name: 'Sam', remaining: 5, total: 5, avatarUrl: 'https://lh3.googleusercontent.com/avatar' }),
 }));
 
 class MockObserver {
@@ -34,11 +34,11 @@ it('reviews a ChatGPT draft above the dark bar and applies the result without se
   vi.spyOn(HTMLElement.prototype, 'getClientRects').mockReturnValue([rect] as unknown as DOMRectList);
 
   const original = 'Plan a half hour team meeting for six.';
-  const improved = 'Plan a 30-minute team meeting for six people.';
+  const improved = 'Objective\nPlan a 30-minute team meeting for six people.';
   const response: AnalysisResponse = {
     success: true,
-    analysis: { intent: 'Plan a meeting', missingContext: [], hiddenAssumptions: [], suggestions: [], improvedPrompt: 'Objective\n' + improved },
-    meta: { provider: 'fixture', model: 'fixture', version: 'v1', creditsRemaining: 9 },
+    analysis: { intent: 'Plan a meeting', missingContext: [], hiddenAssumptions: [], suggestions: [], improvedPrompt: '## Improved prompt\n' + improved },
+    meta: { provider: 'fixture', model: 'fixture', version: 'v1', creditsRemaining: 4 },
   };
   const sendMessage = vi.fn((_message: unknown, respond: (reply: unknown) => void) => {
     respond({ ok: true, data: response });
@@ -92,7 +92,7 @@ it('reviews a ChatGPT draft above the dark bar and applies the result without se
     expect(popup?.querySelector('img')?.getAttribute('src')).toBe('chrome-extension://fixture/logo.png');
     expect(popup?.querySelector('.propaar-avatar img')?.getAttribute('src')).toBe('https://lh3.googleusercontent.com/avatar');
     expect(popup?.querySelector('.propaar-avatar')?.getAttribute('href')).toMatch(/\/dashboard$/);
-    expect(popup?.textContent).toContain('9 credits left');
+    expect(popup?.textContent).toContain('4 credits left');
 
     expect(sendMessage).toHaveBeenCalledTimes(1);
     expect(sendMessage).toHaveBeenCalledWith(expect.objectContaining({ type: 'PROPAR_ANALYZE', platform: 'chatgpt', prompt: original }), expect.any(Function));

@@ -10,7 +10,30 @@ process.env.GOOGLE_CLIENT_ID = 'fixture.apps.googleusercontent.com';
 const { createApp } = await import('../dist/app.js');
 const { User } = await import('../dist/models/User.js');
 const { AnalysisService } = await import('../dist/services/analysis.service.js');
+const { summarizeUsage } = await import('../dist/services/credits.service.js');
 const { signToken } = await import('../dist/utils/jwt.js');
+
+test('the daily balance resets at Pacific midnight in winter and summer while scores persist', () => {
+  for (const midnight of ['2027-01-02T08:00:00Z', '2027-07-02T07:00:00Z']) {
+    const today = new Date(midnight);
+    const yesterday = new Date(today.getTime() - 1);
+    const reviews = [{ requestId: randomUUID(), platform: 'gmail', completedAt: yesterday, score: 60 }];
+    assert.equal(summarizeUsage(reviews, undefined, yesterday).remaining, 4);
+    const fresh = summarizeUsage(reviews, undefined, today);
+    assert.equal(fresh.remaining, 5);
+    assert.equal(fresh.used, 0);
+    assert.equal(fresh.activity.length, 1);
+    assert.equal(fresh.averageScore, 60);
+    // Legacy reviews have no creditDay. Charge a review that spans midnight to its reservation day.
+    reviews.push({ requestId: randomUUID(), platform: 'gemini', completedAt: today, score: 90 },
+      { requestId: randomUUID(), platform: 'claude', creditDay: midnight.slice(0, 8) + '01', completedAt: today, score: 90 });
+    const usage = summarizeUsage(reviews, undefined, today);
+    assert.equal(usage.used, 1);
+    assert.equal(usage.remaining, 4);
+    assert.equal(usage.averageScore, 80);
+    assert.equal(usage.activity.length, 3);
+  }
+});
 
 test('Google sign-in refreshes the photo and shares the existing balance with the extension cookie', async t => {
   const { OAuth2Client } = await import('google-auth-library');
@@ -41,7 +64,7 @@ test('Google sign-in refreshes the photo and shares the existing balance with th
   const cookie = login.headers.get('set-cookie');
   assert.match(cookie, /HttpOnly/);
   const user = (await login.json()).user;
-  assert.equal(user.usage.remaining, 9);
+  assert.equal(user.usage.remaining, 4);
   assert.equal(user.avatarUrl, picture);
   const headers = { cookie: cookie.split(';')[0] };
   const profile = await fetch(url + 'me', { headers });
@@ -49,12 +72,12 @@ test('Google sign-in refreshes the photo and shares the existing balance with th
   const data = (await profile.json()).user;
   assert.equal(data.id, user.id);
   assert.equal(data.avatarUrl, picture);
-  assert.equal(data.usage.remaining, 9);
+  assert.equal(data.usage.remaining, 4);
   const logout = await fetch(url + 'logout', { method: 'POST', headers });
   assert.match(logout.headers.get('set-cookie'), /Max-Age=0/);
 });
 
-test('authenticated credits are shared across installs and limited to ten completed reviews', async t => {
+test('five daily credits are shared across installs and concurrent reviews', async t => {
   const account = new User({ name: 'Sam', email: 'sam@example.test', provider: 'google', avatarUrl: 'https://lh3.googleusercontent.com/example' });
   const token = signToken(account.id, account.email);
   const reviews = [];
@@ -74,10 +97,17 @@ test('authenticated credits are shared across installs and limited to ten comple
   });
   t.mock.method(User.collection, 'findOneAndUpdate', async (filter, update) => {
     if (update.$push) {
-      assert.deepEqual(filter['reviews.9'], { $exists: false });
       const record = update.$push.reviews;
+      const [count, limit] = filter.$expr.$lt;
+      assert.equal(limit, 5);
+      assert.match(record.creditDay, /^\d{4}-\d{2}-\d{2}$/);
+      assert.deepEqual(count.$size.$filter.input, { $ifNull: ['$reviews', []] });
+      const [day, today] = count.$size.$filter.cond.$eq;
+      assert.equal(day.$ifNull[0], '$$review.creditDay');
+      assert.equal(day.$ifNull[1].$dateToString.timezone, 'America/Los_Angeles');
+      assert.equal(today, record.creditDay);
       assert.equal(filter['reviews.requestId'].$ne, record.requestId);
-      if (reviews.length >= 10 || reviews.some(r => r.requestId === record.requestId)) return null;
+      if (reviews.filter(r => r.creditDay === today).length >= limit || reviews.some(r => r.requestId === record.requestId)) return null;
       reviews.push(record.toObject?.() ?? record);
       return data();
     }
@@ -112,22 +142,32 @@ test('authenticated credits are shared across installs and limited to ten comple
   assert.equal((await post('fail')).status, 500);
   assert.equal((await post('clarify')).status, 200);
   assert.equal(reviews.length, 0);
-  assert.deepEqual((await me()).usage, { total: 10, remaining: 10, used: 0, averageScore: null, activity: [] });
+  assert.deepEqual((await me()).usage, { total: 5, remaining: 5, used: 0, averageScore: null, activity: [] });
   const id = randomUUID();
-  assert.equal((await (await post('first', id)).json()).meta.creditsRemaining, 9);
+  assert.equal((await (await post('first', id)).json()).meta.creditsRemaining, 4);
   assert.equal((await post('first', id)).status, 409);
   reviews.push({ requestId: randomUUID(), expiresAt: new Date(0) });
   const responses = await Promise.all(Array.from({ length: 12 }, () => post('private draft')));
-  assert.equal(responses.filter(response => response.ok).length, 9);
-  const exhausted = await post('eleventh', undefined, { Authorization: 'Bearer ' + signToken(account.id, account.email) });
+  assert.equal(responses.filter(response => response.ok).length, 4);
+  const exhausted = await post('sixth', undefined, { Authorization: 'Bearer ' + signToken(account.id, account.email) });
   assert.equal(exhausted.status, 403);
   assert.equal((await exhausted.json()).error.code, 'CREDITS_EXHAUSTED');
-  assert.equal(calls, 12);
+  assert.equal(calls, 7);
   const user = await me();
   assert.equal(user.avatarUrl, account.avatarUrl);
   assert.equal(user.usage.remaining, 0);
-  assert.equal(user.usage.used, 10);
-  assert.equal(user.usage.averageScore, 78);
+  assert.equal(user.usage.used, 5);
+  assert.equal(user.usage.averageScore, 76);
   assert.equal(user.usage.activity[0].platform, 'claude');
   assert.doesNotMatch(JSON.stringify([reviews, user]), /private draft|someone-else/);
+  for (const review of reviews) {
+    review.creditDay = '2020-01-01';
+    review.completedAt = new Date('2020-01-01T12:00:00Z');
+  }
+  const renewed = await me();
+  assert.equal(renewed.usage.remaining, 5);
+  assert.equal(renewed.usage.activity.length, 5);
+  assert.equal((await post('first', id)).status, 409);
+  assert.equal((await (await post('new day')).json()).meta.creditsRemaining, 4);
+  assert.equal((await me()).usage.activity.length, 6);
 });

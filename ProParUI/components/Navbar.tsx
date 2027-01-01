@@ -13,7 +13,7 @@ import { useExtensionStatus } from "@/hooks/useExtensionStatus";
 
 const BASE_NAV_LINKS = [
   { label: "Product", href: "#how-propaar-thinks" },
-  { label: "Workflow", href: "#workflow" },
+  { label: "How to use", href: "/#how-to-use" },
   { label: "Platforms", href: "#platforms" },
   { label: "Privacy", href: "#privacy" },
   { label: "Pricing", href: "#pricing" },

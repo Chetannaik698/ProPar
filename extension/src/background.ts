@@ -238,7 +238,7 @@ chrome.runtime.onMessage.addListener((message: unknown, _sender, sendResponse: (
     }
 
     if (!hasAnalysisPayload(json)) {
-      console.error('[ProPaar] Backend response missing analysis payload', json);
+      console.error('[ProPaar] Backend response missing analysis payload');
       sendResponse({ ok: false, code: 'invalid', error: 'Unexpected server response.' });
       return;
     }

@@ -36,6 +36,6 @@ export interface EmbeddingProvider {
 export interface VectorStore {
   name: string;
   addDocuments(docs: VectorDocument[]): Promise<void>;
-  search(queryEmbedding: number[], topK: number, filter?: Record<string, unknown>): Promise<VectorSearchResult[]>;
+  search(queryEmbedding: number[], topK: number, filter?: Record<string, unknown>, queryText?: string): Promise<VectorSearchResult[]>;
   clear(): Promise<void>;
 }

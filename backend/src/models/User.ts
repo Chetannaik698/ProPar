@@ -14,6 +14,7 @@ import { ANALYSIS_PLATFORMS, type PlatformId } from '../types/analysis.types.js'
 export interface ReviewRecord {
   requestId: string;
   platform: PlatformId;
+  creditDay?: string;
   expiresAt?: Date;
   completedAt?: Date;
   score?: number;
@@ -25,6 +26,7 @@ export interface ReviewRecord {
 const reviewSchema = new Schema<ReviewRecord>({
   requestId: { type: String, required: true },
   platform: { type: String, enum: ANALYSIS_PLATFORMS, required: true },
+  creditDay: String,
   expiresAt: Date,
   completedAt: Date,
   score: { type: Number, min: 0, max: 100 },

@@ -8,7 +8,7 @@ profile.href = action.href = dashboard;
 
 function render(account: AccountState) {
   if (account === 'signed-out') {
-    balance.textContent = 'Sign in to use your 10 review credits.';
+    balance.textContent = 'Sign in for 5 free review credits per day.';
     action.textContent = 'Sign in to ProPaar';
     action.href = __PROPAAR_WEBSITE_URL__ + '/auth/login?redirect=/dashboard';
   } else if (typeof account === 'string') {
@@ -26,7 +26,7 @@ function render(account: AccountState) {
     } else fallback();
     document.querySelector('#name')!.textContent = account.name;
     profile.hidden = false;
-    balance.textContent = account.unlimited ? 'Unlimited review credits' : account.remaining + ' of ' + account.total + ' credits left';
+    balance.textContent = account.unlimited ? 'Unlimited review credits' : account.remaining + ' of ' + account.total + ' credits left today';
   }
 }
 

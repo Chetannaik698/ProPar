@@ -25,7 +25,7 @@ const FAQS: FaqItem[] = [
   },
   {
     question: "Is there a free plan?",
-    answer: "Yes. ProPaar is free to install and use for individual writing. Team plans are coming soon.",
+    answer: "Yes. You get 5 free reviews per day across all five platforms. Each completed review or regeneration costs one credit. Clarifications and failed reviews are free. Credits reset at midnight Pacific time.",
   },
 ];
 

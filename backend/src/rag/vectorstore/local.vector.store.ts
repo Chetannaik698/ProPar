@@ -18,9 +18,11 @@ export class LocalVectorStore implements VectorStore {
   public async search(
     queryEmbedding: number[],
     topK: number,
-    filter?: Record<string, unknown>
+    filter?: Record<string, unknown>,
+    queryText?: string
   ): Promise<VectorSearchResult[]> {
     const matches: VectorSearchResult[] = [];
+    const corpus = queryText?.trim() ? this.buildLexicalCorpus() : undefined;
 
     for (const doc of this.documents) {
       if (!doc.embedding) continue;
@@ -29,7 +31,12 @@ export class LocalVectorStore implements VectorStore {
         continue;
       }
 
-      const score = this.cosineSimilarity(queryEmbedding, doc.embedding);
+      const cosine = this.cosineSimilarity(queryEmbedding, doc.embedding);
+      const lexical = corpus ? this.bm25Score(queryText!, doc, corpus) : undefined;
+      if (lexical === 0) continue;
+      const score = lexical === undefined
+        ? cosine
+        : 0.85 * (1 - Math.exp(-lexical / 5)) + 0.15 * Math.max(0, cosine);
       matches.push({ document: doc, score });
     }
 
@@ -72,5 +79,61 @@ export class LocalVectorStore implements VectorStore {
       }
     }
     return true;
+  }
+
+  private tokenize(text: string): string[] {
+    return text.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ').split(/\s+/).filter((term) => term.length > 1);
+  }
+
+  private documentText(document: VectorDocument): string {
+    const { title, section, category, tags } = document.metadata;
+    return [title, section, category, ...(tags ?? []), document.content].filter(Boolean).join(' ');
+  }
+
+  private buildLexicalCorpus(): { termsById: Map<string, string[]>; documentFrequency: Map<string, number>; averageLength: number } {
+    const termsById = new Map<string, string[]>();
+    const documentFrequency = new Map<string, number>();
+    let totalLength = 0;
+
+    for (const document of this.documents) {
+      const terms = this.tokenize(this.documentText(document));
+      termsById.set(document.id, terms);
+      totalLength += terms.length;
+      for (const term of new Set(terms)) {
+        documentFrequency.set(term, (documentFrequency.get(term) ?? 0) + 1);
+      }
+    }
+
+    return {
+      termsById,
+      documentFrequency,
+      averageLength: this.documents.length ? totalLength / this.documents.length : 0,
+    };
+  }
+
+  private bm25Score(
+    queryText: string,
+    document: VectorDocument,
+    corpus: { termsById: Map<string, string[]>; documentFrequency: Map<string, number>; averageLength: number }
+  ): number {
+    const queryTerms = new Set(this.tokenize(queryText));
+    const terms = corpus.termsById.get(document.id) ?? [];
+    if (!terms.length || !corpus.averageLength || !this.documents.length) return 0;
+
+    const termFrequency = new Map<string, number>();
+    for (const term of terms) termFrequency.set(term, (termFrequency.get(term) ?? 0) + 1);
+
+    const k1 = 1.2;
+    const b = 0.75;
+    let score = 0;
+    for (const term of queryTerms) {
+      const frequency = termFrequency.get(term) ?? 0;
+      if (!frequency) continue;
+      const documentFrequency = corpus.documentFrequency.get(term) ?? 0;
+      const inverseFrequency = Math.log(1 + (this.documents.length - documentFrequency + 0.5) / (documentFrequency + 0.5));
+      const lengthNormalization = k1 * (1 - b + b * terms.length / corpus.averageLength);
+      score += inverseFrequency * (frequency * (k1 + 1)) / (frequency + lengthNormalization);
+    }
+    return score;
   }
 }

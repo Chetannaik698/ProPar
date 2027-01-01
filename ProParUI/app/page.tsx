@@ -21,12 +21,12 @@ export default function Home() {
       <main id="main-content">
         <Hero />
         <TrustedBy />
+        <ChromeExtensionDemo />
         <WhyCommunicationFails />
         <HowProPaarThinks />
         <InteractiveWorkflow />
         <ProductPreview />
         <CrossPlatform />
-        <ChromeExtensionDemo />
         <PrivacyFirst />
         <Testimonials />
         <FAQ />

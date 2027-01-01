@@ -13,7 +13,7 @@ import helmet from 'helmet';
 import cors from 'cors';
 import morgan from 'morgan';
 
-import { env, isDevelopment } from './config/env.js';
+import { env, isDevelopment, isProduction } from './config/env.js';
 import { notFound } from './middleware/notFound.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { apiRouter } from './routes/index.js';
@@ -23,10 +23,9 @@ const DEFAULT_ALLOWED_ORIGINS = [
   'https://propar.netlify.app',
   'https://propaar.com',
   'https://www.propaar.com',
-  env.FRONTEND_URL,
+  'chrome-extension://fjooklahcpljejjjcojldnfhhbjgabpd',
+  ...(!isProduction || env.FRONTEND_URL.startsWith('https:') ? [new URL(env.FRONTEND_URL).origin] : []),
 ];
-
-const EXTENSION_ORIGIN_PATTERN = /^chrome-extension:\/\/[a-z]{32}$/;
 
 function getAllowedOrigins(): string[] {
   const configuredOrigins = process.env['ALLOWED_ORIGINS']
@@ -35,16 +34,6 @@ function getAllowedOrigins(): string[] {
     .filter((origin) => origin.length > 0) ?? [];
 
   return Array.from(new Set([...DEFAULT_ALLOWED_ORIGINS, ...configuredOrigins]));
-}
-
-function isAllowedOrigin(origin: string): boolean {
-  const allowedOrigins = getAllowedOrigins();
-
-  return (
-    allowedOrigins.includes('*') ||
-    allowedOrigins.includes(origin) ||
-    EXTENSION_ORIGIN_PATTERN.test(origin)
-  );
 }
 
 /**
@@ -63,32 +52,32 @@ export const createApp = (): Application => {
   // Reference: https://helmetjs.github.io/
   app.use(helmet());
 
-  // CORS: Enable Cross-Origin Resource Sharing
-  app.use(
-    cors({
-      origin: (origin, callback) => {
-        if (!origin) return callback(null, true);
-        if (isDevelopment) return callback(null, true); // Allow any dev origin dynamically
-
-        if (isAllowedOrigin(origin)) {
-          return callback(null, true);
-        }
-
-        console.warn('Blocked request from disallowed CORS origin', { origin });
-        return callback(null, false);
-      },
-      credentials: true,
-    })
-  );
+  // Reject untrusted browser origins before a cookie-authenticated request can change state.
+  const allowedOrigins = new Set(getAllowedOrigins());
+  const publicPing = cors({ origin: '*', methods: ['GET'], credentials: false });
+  const appCors = cors({ origin: true, credentials: true });
+  app.use((req, res, next) => {
+    // The extension warms the public status endpoint from the editor without cookies.
+    if (req.method === 'GET' && req.path === '/') {
+      publicPing(req, res, next);
+      return;
+    }
+    const origin = req.get('Origin');
+    if (!isDevelopment && origin && !allowedOrigins.has(origin)) {
+      res.status(403).json({ error: 'Origin not allowed.' });
+      return;
+    }
+    appCors(req, res, next);
+  });
 
   // ============================================
   // Logging Middleware
   // ============================================
 
-  // Morgan: HTTP request logger
-  // Use 'dev' format in development, 'combined' in production
+  // Do not log query parameters, referrers or authentication links.
+  morgan.token('route-path', (req: Request) => req.baseUrl + (req.route?.path ?? req.path));
   app.use(
-    morgan(isDevelopment ? 'dev' : 'combined', {
+    morgan(':method :route-path :status :response-time ms', {
       skip: (req: Request) => req.url === '/health', // Skip health check logs in production
     })
   );

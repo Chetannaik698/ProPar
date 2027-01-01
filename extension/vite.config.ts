@@ -21,6 +21,8 @@ export default defineConfig(({ mode }) => {
     throw new Error('VITE_API_URL must use HTTP or HTTPS');
   }
   const apiHost = `${endpoint.protocol}//${endpoint.hostname}/*`;
+  const sites = new Set(manifest.externally_connectable.matches);
+  if (mode === 'local-api' || website.protocol === 'https:') sites.add(`${website.origin}/*`);
 
   return {
     plugins: [react(), {
@@ -30,7 +32,14 @@ export default defineConfig(({ mode }) => {
         this.emitFile({
           type: 'asset',
           fileName: 'manifest.json',
-          source: JSON.stringify({ ...manifest, host_permissions: [apiHost] }, null, 2),
+          source: JSON.stringify({
+            ...manifest,
+            host_permissions: [apiHost],
+            externally_connectable: { matches: [...sites] },
+            content_scripts: manifest.content_scripts.map(script =>
+              script.js.includes('presence.js') ? { ...script, matches: [...sites] } : script
+            ),
+          }, null, 2),
         });
       },
     }],
@@ -46,6 +55,7 @@ export default defineConfig(({ mode }) => {
         input: {
           background: resolve(__dirname, 'src/background.ts'),
           account: resolve(__dirname, 'src/account.ts'),
+          presence: resolve(__dirname, 'src/presence.ts'),
           content: resolve(__dirname, 'src/content.tsx'),
         },
         output: {
@@ -57,6 +67,7 @@ export default defineConfig(({ mode }) => {
       sourcemap: false,
       target: 'chrome120',
     },
+    esbuild: { pure: mode === 'production' ? ['console.debug', 'console.log'] : [] },
     test: {
       environment: 'jsdom',
     },

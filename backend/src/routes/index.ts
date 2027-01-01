@@ -73,11 +73,9 @@ export const createRoutes = (): Router => {
       server: 'running',
       database: dbInfo.status,
       uptime: uptimeFormatted,
-      details: {
-        database: dbInfo,
-        environment: env.NODE_ENV,
-        timestamp: new Date().toISOString(),
-      },
+      ...(env.NODE_ENV === 'development' ? { details: {
+        database: dbInfo, environment: env.NODE_ENV, timestamp: new Date().toISOString(),
+      } } : {}),
     });
   }));
 

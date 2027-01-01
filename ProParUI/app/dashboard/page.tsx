@@ -51,7 +51,8 @@ function ScoreTrend({ activity }: Pick<Usage, "activity">) {
 }
 
 function Insights({ usage }: { usage: Usage }) {
-  const { used, total, remaining, activity, averageScore } = usage;
+  const { total, remaining, activity, averageScore } = usage;
+  const reviewCount = activity.length;
   const [filter, setFilter] = useState<ReviewPlatform | "all">("all");
   const list = filter === "all" ? activity : activity.filter(item => item.platform === filter);
   const date = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
@@ -63,13 +64,13 @@ function Insights({ usage }: { usage: Usage }) {
           <div className={s.orbits} aria-hidden="true" />
           <div className={s.row}>
             <h2><Coins size={18} /> Credits left</h2>
-            <span className={s.tag}>{usage.unlimited ? "Unlimited" : `${total} total`}</span>
+            <span className={s.tag}>{usage.unlimited ? "Unlimited" : `${total} per day`}</span>
           </div>
           <div className={s.value}>{usage.unlimited ? "Unlimited" : <>{remaining} <span>/ {total}</span></>}</div>
           {!usage.unlimited && <div className={s.meter} aria-hidden="true">
             {Array.from({ length: total }, (_, index) => <i key={index} className={index < remaining ? s.available : ""} />)}
           </div>}
-          <p>{usage.unlimited ? "This account can run unlimited reviews." : remaining === 0 ? "All review credits used." : "One credit per completed review. No daily reset."}</p>
+          <p>{usage.unlimited ? "This account can run unlimited reviews." : remaining === 0 ? "All credits used. Your balance resets at midnight Pacific time." : "One credit per completed review. Resets at midnight Pacific time."}</p>
         </article>
         <article className={s.panel}>
           <div className={s.row}>
@@ -80,13 +81,13 @@ function Insights({ usage }: { usage: Usage }) {
             </details>
           </div>
           <div className={s.value}>{averageScore ?? "—"} <span>/ 100</span></div>
-          {used ? <ScoreTrend activity={activity} /> : <p>Review a draft to see your first score.</p>}
+          {reviewCount ? <ScoreTrend activity={activity} /> : <p>Review a draft to see your first score.</p>}
         </article>
       </section>
       <section className={s.details} aria-label="Review activity">
         <article className={s.panel}>
           <div className={s.row}>
-            <h2>Recent reviews <span className={s.count}>{used}</span></h2>
+            <h2>Recent reviews <span className={s.count}>{reviewCount}</span></h2>
             <div className={s.select}>
               <select aria-label="Filter reviews by platform" value={filter} onChange={e => setFilter(e.target.value as typeof filter)}>
                 <option value="all">All platforms</option>
@@ -108,8 +109,8 @@ function Insights({ usage }: { usage: Usage }) {
           ) : (
             <div className={s.empty}>
               <Sparkles size={24} />
-              <strong>{used ? "No reviews on this platform" : "Your first review starts in the extension"}</strong>
-              {used ? <button onClick={() => setFilter("all")}>Show all reviews</button> :
+              <strong>{reviewCount ? "No reviews on this platform" : "Your first review starts in the extension"}</strong>
+              {reviewCount ? <button onClick={() => setFilter("all")}>Show all reviews</button> :
                 <p>Type a draft in ChatGPT, Claude or Gemini and choose <b>Review prompt</b> or press <kbd>Alt+P</kbd>.</p>}
             </div>
           )}
@@ -117,14 +118,14 @@ function Insights({ usage }: { usage: Usage }) {
         </article>
         <article className={s.panel}>
           <div className={s.row}><h2>Reviews by platform</h2></div>
-          <p>{usage.unlimited ? "Activity shows the latest 1,000 reviews." : `${used} ${used === 1 ? "credit" : "credits"} used across all platforms`}</p>
+          <p>{usage.unlimited ? "Activity shows the latest 1,000 reviews." : `${reviewCount} ${reviewCount === 1 ? "review" : "reviews"} across all platforms`}</p>
           <div className={s.platforms}>
             {ids.map(id => {
               const count = activity.filter(review => review.platform === id).length;
               return (
                 <button key={id} aria-pressed={filter === id} onClick={() => setFilter(filter === id ? "all" : id)}>
                   <span className={s.row}>{platforms[id].title}<b>{count}</b></span>
-                  <span className={s.track}><span style={{ background: platforms[id].color, width: (used ? count / used * 100 : 0) + "%" }} /></span>
+                  <span className={s.track}><span style={{ background: platforms[id].color, width: (reviewCount ? count / reviewCount * 100 : 0) + "%" }} /></span>
                 </button>
               );
             })}
@@ -228,7 +229,9 @@ function Dashboard() {
         <div className={s.chrome}><Chrome size={21} /></div>
         <div>
           <h2>{isInstalled ? <>{browserName} extension installed <CheckCircle2 size={16} color="#078865" /></> : "Get the ProPaar extension"}</h2>
-          <p>{isInstalled ? "Use your credits in ChatGPT, Claude, Gemini, LinkedIn and Gmail." : canInstall ? "Install it in this browser to review your drafts." : "Open this dashboard in Chrome to install ProPaar."}</p>
+          <p>{isInstalled ? "Use your credits in ChatGPT, Claude, Gemini, LinkedIn and Gmail." : canInstall ? "Install it in this browser to review your drafts." : "Open this dashboard in Chrome to install ProPaar."}{" "}
+            <Link href="/#how-to-use" className="font-medium text-accent underline underline-offset-2">See the step-by-step guide</Link>
+          </p>
           {manage && <p>Open <code>chrome://extensions</code> and find ProPaar. You can disable it, change its site access or select Remove.</p>}
         </div>
         {isInstalled ? <button aria-expanded={manage} onClick={() => setManage(!manage)}>{manage ? <>Close <X size={14} /></> : "Manage"}</button>

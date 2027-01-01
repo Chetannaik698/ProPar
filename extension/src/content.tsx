@@ -5,16 +5,6 @@ import { platformDetector, usesReviewBar } from './platform/adapters/registry';
 import styles from './styles/index.css?inline';
 
 function mount(): void {
-  // Announce extension presence to host webpage (ProParUI)
-  const announce = () => window.postMessage({ type: 'PROPAR_EXTENSION_INSTALLED', version: chrome.runtime.getManifest().version }, window.location.origin);
-  announce();
-  window.addEventListener('message', (event) => {
-    const data: unknown = event.data;
-    if (event.source === window && typeof data === 'object' && data !== null && 'type' in data && data.type === 'PROPAR_EXTENSION_PING') {
-      announce();
-    }
-  });
-
   const platform = platformDetector.detect();
   if (!platform) return;
 

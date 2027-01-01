@@ -13,7 +13,7 @@ vi.mock('../../account/profile', async (importOriginal) => ({
 it.each(['signed-out', 'exhausted', 'unavailable'])('keeps the draft local when the account is %s', async (state) => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   vi.mocked(getProfile).mockResolvedValue(state === 'exhausted'
-    ? { name: 'Sam', remaining: 0, total: 10, avatarUrl: null }
+    ? { name: 'Sam', remaining: 0, total: 5, avatarUrl: null }
     : state === 'signed-out' ? 'signed-out' : 'unavailable');
   const readComposer = vi.fn(() => 'My draft');
   const container = document.createElement('div');
@@ -23,7 +23,8 @@ it.each(['signed-out', 'exhausted', 'unavailable'])('keeps the draft local when 
       <AnalysisCard autoAnalyze platform={{ ...chatGptAdapter, readComposer }} onClose={vi.fn()} />,
     )));
     expect(readComposer).not.toHaveBeenCalled();
-    expect(container.textContent).toContain(state === 'signed-out' ? 'Sign in' : state === 'exhausted' ? 'all 10 credits' : 'Account unavailable');
+    expect(container.textContent).toContain(state === 'signed-out' ? 'Sign in' : state === 'exhausted' ? 'all 5 credits today' : 'Account unavailable');
+    if (state === 'exhausted') expect(container.textContent).toContain('midnight Pacific time');
   } finally {
     await act(() => Promise.resolve().then(() => root.unmount()));
     vi.unstubAllGlobals();
@@ -31,7 +32,7 @@ it.each(['signed-out', 'exhausted', 'unavailable'])('keeps the draft local when 
 });
 
 it('dismisses a failed automatic review without immediately starting another one', async () => {
-  vi.mocked(getProfile).mockResolvedValue({ name: 'Sam', remaining: 10, total: 10, avatarUrl: null });
+  vi.mocked(getProfile).mockResolvedValue({ name: 'Sam', remaining: 5, total: 5, avatarUrl: null });
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   const sendMessage = vi.fn((_: unknown, reply: (response: unknown) => void) => {
     reply({ ok: false, code: 'timeout', error: 'Analysis timed out. Please try again.' });

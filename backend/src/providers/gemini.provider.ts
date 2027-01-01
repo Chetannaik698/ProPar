@@ -108,33 +108,32 @@ export class GeminiProvider implements AiProvider {
         console.error('Gemini HTTP error', {
           model,
           statusCode: response.status,
-          errorText,
         });
 
         if (response.status === 400 && (errorText.includes('not found') || errorText.includes('NOT_FOUND'))) {
-          throw new AiProviderError(`Google Gemini model unavailable (${response.status}): ${errorText}`, 'MODEL_UNAVAILABLE', 503);
+          throw new AiProviderError('The review model is temporarily unavailable.', 'MODEL_UNAVAILABLE', 503);
         }
         if (response.status === 401 || (response.status === 403 && isInvalidApiKeyMessage(errorText))) {
           throw new AiProviderError('Invalid Gemini API key. Please check your credentials.', 'INVALID_API_KEY', 401);
         }
         if (response.status === 403 && isQuotaOrLimitMessage(errorText)) {
           throw new AiProviderError(
-            `Gemini quota or limit reached (${response.status}): ${errorText}`,
+            'The review service has reached its request limit. Please try again later.',
             quotaOrLimitErrorCode(errorText),
             response.status
           );
         }
         if (response.status === 404 || response.status === 410 || errorText.includes('NOT_FOUND')) {
-          throw new AiProviderError(`Google Gemini model unavailable (${response.status}): ${errorText}`, 'MODEL_UNAVAILABLE', 503);
+          throw new AiProviderError('The review model is temporarily unavailable.', 'MODEL_UNAVAILABLE', 503);
         }
         if (response.status === 429) {
-          throw new AiProviderError(`Rate limited by Google Gemini API (${response.status}): ${errorText}`, 'RATE_LIMIT', 429);
+          throw new AiProviderError('The review service has reached its request limit. Please try again later.', 'RATE_LIMIT', 429);
         }
         if (response.status >= 500) {
           throw new AiProviderError('Google Gemini API service unavailable.', 'PROVIDER_UNAVAILABLE', 503);
         }
 
-        throw new AiProviderError(`Gemini error (${response.status}): ${errorText}`, 'PROVIDER_ERROR', response.status);
+        throw new AiProviderError('The review service could not process this request.', 'PROVIDER_ERROR', response.status);
       }
 
       const payload = (await response.json()) as GeminiGenerateContentResponse;
@@ -165,9 +164,7 @@ export class GeminiProvider implements AiProvider {
         throw new AiProviderError('Gemini API request timed out.', 'TIMEOUT', 504);
       }
 
-      const errorMessage = error instanceof Error ? error.message : 'Unknown Gemini error';
-      console.error('Gemini request failed', { error: errorMessage });
-      throw new AiProviderError(`Gemini connection failed: ${errorMessage}`, 'NETWORK_FAILURE', 503);
+      throw new AiProviderError('Could not connect to the review service.', 'NETWORK_FAILURE', 503);
     } finally {
       clearTimeout(timeout);
     }

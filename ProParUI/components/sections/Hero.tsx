@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
-import { Chrome, PlayCircle, CircleCheck, Search, Eye, Sparkles } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { motion, AnimatePresence, useInView } from "framer-motion";
+import { Chrome, BookOpen, CircleCheck, Search, Eye, Sparkles } from "lucide-react";
 import { fadeUp, fadeIn, viewportOnce } from "@/animations/variants";
 import { useReducedMotionSafe } from "@/hooks/useReducedMotionSafe";
 import { useAuth } from "@/components/AuthContext";
@@ -23,6 +23,8 @@ const FINAL_DRAFT =
 type Stage = "typing" | "analyzing" | "revealing" | "final" | "hold";
 
 export default function Hero() {
+  const section = useRef<HTMLElement>(null);
+  const inView = useInView(section);
   const prefersReduced = useReducedMotionSafe();
   const { user } = useAuth();
   const { isInstalled, browserName, canInstall } = useExtensionStatus();
@@ -38,8 +40,9 @@ export default function Hero() {
       return;
     }
 
+    if (!inView) return;
     let cancelled = false;
-    const timers: ReturnType<typeof setTimeout>[] = [];
+    let timer: ReturnType<typeof setTimeout>;
 
     async function run() {
       while (!cancelled) {
@@ -78,20 +81,19 @@ export default function Hero() {
 
     function wait(ms: number) {
       return new Promise<void>((resolve) => {
-        const t = setTimeout(resolve, ms);
-        timers.push(t);
+        timer = setTimeout(resolve, ms);
       });
     }
 
     run();
     return () => {
       cancelled = true;
-      timers.forEach(clearTimeout);
+      clearTimeout(timer);
     };
-  }, [prefersReduced]);
+  }, [prefersReduced, inView]);
 
   return (
-    <section id="top" className="relative overflow-hidden pb-20 pt-36 md:pb-28 md:pt-44">
+    <section ref={section} id="top" className="relative overflow-hidden pb-20 pt-36 md:pb-28 md:pt-44">
       <div
         aria-hidden
         className="grain-veil pointer-events-none absolute inset-x-0 top-0 h-[560px] opacity-40 [mask-image:linear-gradient(to_bottom,black,transparent)]"
@@ -170,11 +172,11 @@ export default function Hero() {
               )}
             </div>}
             <a
-              href="#workflow"
+              href="#how-to-use"
               className="focus-ring inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-full border border-line px-6 py-3.5 text-[15px] font-medium text-ink transition-colors hover:bg-mist"
             >
-              <PlayCircle size={17} />
-              Watch demo
+              <BookOpen size={17} />
+              How to use ProPaar
             </a>
           </motion.div>
 
