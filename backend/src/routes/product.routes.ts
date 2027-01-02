@@ -66,7 +66,11 @@ productRoutes.put('/style', requireAuth, jsonOnly, asyncHandler(async (req, res)
   const input = z.object({ action: z.enum(['enable', 'disable', 'reset']) }).strict().safeParse(req.body);
   if (!input.success) throw new AppError('Choose a style setting.', 400);
   const { action } = input.data;
-  const filter = { _id: req.user?.userId, ...(action === 'enable' ? { styleVersion: null } : {}) };
+  const filter = {
+    _id: req.user?.userId,
+    ...(action === 'enable' ? { styleVersion: null } : {}),
+    ...(action === 'reset' ? { styleVersion: { $type: 'string' } } : {}),
+  };
   const update = {
     $set: { styleVersion: action === 'disable' ? null : randomUUID(), styleSamples: [], learningSamples: [] },
     $unset: {

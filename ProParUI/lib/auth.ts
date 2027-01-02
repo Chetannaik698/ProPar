@@ -32,28 +32,6 @@ export const isAuthenticated = (): boolean => {
   return localStorage.getItem(LOGGED_IN_KEY) === "true";
 };
 
-// Legacy token helpers to prevent compilation breakages in other files
-export const getToken = (): string | null => {
-  if (typeof window === "undefined") return null;
-  return localStorage.getItem("propar_token");
-};
-
-export const setToken = (token: string): void => {
-  if (typeof window === "undefined") return;
-  localStorage.setItem("propar_token", token);
-  setLoggedIn(true);
-};
-
-export const removeToken = (): void => {
-  if (typeof window === "undefined") return;
-  localStorage.removeItem("propar_token");
-  setLoggedIn(false);
-};
-
-// ============================================
-// User Types
-// ============================================
-
 export type ReviewPlatform = "chatgpt" | "claude" | "gemini" | "gmail" | "linkedin";
 
 export interface Usage {
@@ -79,310 +57,70 @@ export interface AuthUser {
 }
 
 export interface AuthResponse {
-  token?: string;
   user: AuthUser;
 }
 
-// ============================================
-// Authentication API Requests
-// ============================================
-
-/**
- * Check if an email address exists in the system
- */
-export const checkEmailExists = async (email: string): Promise<{ exists: boolean; provider?: "google" | "apple" | "microsoft" | "email" }> => {
-  const res = await fetch(`${API_BASE}/api/v1/auth/check`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ email }),
-    credentials: "include",
+async function post<T>(path: string, body: object): Promise<T> {
+  const response = await fetch(API_BASE + "/api/v1/auth/" + path, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    credentials: "include", cache: "no-store", body: JSON.stringify(body),
   });
-
-  if (!res.ok) {
-    const data = await res.json().catch(() => ({}));
-    throw new Error(data.error || "Failed to check email availability");
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const message = data.message || (typeof data.error === "string" ? data.error : "Please try again.");
+    throw Object.assign(new Error(message), { errorType: data.error });
   }
+  return data;
+}
 
-  return res.json();
-};
-
-/**
- * Create a new account with email, name, and password
- */
-export const registerUser = async (
-  email: string,
-  name: string,
-  password: string
-): Promise<{ message: string; email: string }> => {
-  const res = await fetch(`${API_BASE}/api/v1/auth/signup`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ email, name, password }),
-    credentials: "include",
-  });
-
-  if (!res.ok) {
-    const data = await res.json().catch(() => ({}));
-    throw new Error(data.error || "Signup failed");
+async function signIn(path: string, body: object): Promise<AuthResponse> {
+  const { user } = await post<AuthResponse>(path, body);
+  // The extension and dashboard must see the same HttpOnly API cookie.
+  const current = await readSession();
+  if (!current || current.id !== user.id) {
+    throw new Error("ProPaar could not save your session. Allow cookies for ProPaar and try again.");
   }
-
-  return res.json();
-};
-
-/**
- * Log in with email & password
- */
-export const loginUser = async (email: string, password: string): Promise<AuthResponse> => {
-  const res = await fetch(`${API_BASE}/api/v1/auth/login`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ email, password }),
-    credentials: "include",
-  });
-
-  if (!res.ok) {
-    const data = await res.json().catch(() => ({}));
-    const err = new Error(data.message || data.error || "Login failed");
-    (err as any).errorType = data.error; // e.g., 'Unverified email', 'Wrong password'
-    throw err;
-  }
-
-  const responseData: AuthResponse = await res.json();
-  if (responseData.token) {
-    setToken(responseData.token);
-  } else {
-    setLoggedIn(true);
-  }
-  return responseData;
-};
-
-/**
- * Verify email address using verification token
- */
-export const verifyEmailToken = async (token: string): Promise<AuthResponse> => {
-  const res = await fetch(`${API_BASE}/api/v1/auth/verify-email`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ token }),
-    credentials: "include",
-  });
-
-  if (!res.ok) {
-    const data = await res.json().catch(() => ({}));
-    throw new Error(data.message || data.error || "Email verification failed");
-  }
-
-  const responseData: AuthResponse = await res.json();
   setLoggedIn(true);
-  return responseData;
-};
+  return { user: current };
+}
 
-/**
- * Request password reset link (forgot password)
- */
-export const requestPasswordReset = async (email: string): Promise<{ message: string }> => {
-  const res = await fetch(`${API_BASE}/api/v1/auth/forgot-password`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ email }),
-    credentials: "include",
-  });
+type EmailResponse = { message: string; email: string };
+export const registerUser = (email: string, name: string, password: string) =>
+  post<EmailResponse>("signup", { email, name, password });
+export const loginUser = (email: string, password: string) => signIn("login", { email, password });
+export const verifyEmailToken = (token: string, password: string) => signIn("verify-email", { token, password });
+export const sendMagicLink = (email: string) => post<EmailResponse>("email/send", { email });
+export const verifyMagicToken = (token: string) => signIn("email/verify", { token });
+export const googleLogin = (idToken: string) => signIn("google", { idToken });
+export const requestPasswordReset = (email: string) => post<EmailResponse>("forgot-password", { email });
 
-  if (!res.ok) {
-    const data = await res.json().catch(() => ({}));
-    throw new Error(data.message || data.error || "Password reset request failed");
-  }
-
-  return res.json();
-};
-
-/**
- * Reset password using token
- */
-export const resetPasswordWithToken = async (token: string, newPassword: string): Promise<{ message: string }> => {
-  const res = await fetch(`${API_BASE}/api/v1/auth/reset-password`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ token, password: newPassword }),
-    credentials: "include",
-  });
-
-  if (!res.ok) {
-    const data = await res.json().catch(() => ({}));
-    throw new Error(data.message || data.error || "Failed to reset password");
-  }
-
-  return res.json();
-};
-
-/**
- * Send a magic-link email (Legacy support)
- */
-export const sendMagicLink = async (email: string): Promise<{ message: string; email: string; devModeConsoleOnly?: boolean }> => {
-  const res = await fetch(`${API_BASE}/api/v1/auth/email/send`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ email }),
-    credentials: "include",
-  });
-
-  if (!res.ok) {
-    const data = await res.json().catch(() => ({}));
-    throw new Error(data.error || "Failed to send magic link");
-  }
-
-  return res.json();
-};
-
-/**
- * Verify a magic-link token (Legacy support)
- */
-export const verifyMagicToken = async (token: string): Promise<AuthResponse> => {
-  const res = await fetch(`${API_BASE}/api/v1/auth/email/verify`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ token }),
-    credentials: "include",
-  });
-
-  if (!res.ok) {
-    const data = await res.json().catch(() => ({}));
-    throw new Error(data.error || "Invalid or expired link");
-  }
-
-  const responseData: AuthResponse = await res.json();
-  setLoggedIn(true);
-  return responseData;
-};
-
-/**
- * Google OAuth — exchange credential ID token
- */
-export const googleLogin = async (idToken: string): Promise<AuthResponse> => {
-  const res = await fetch(`${API_BASE}/api/v1/auth/google`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ idToken }),
-    credentials: "include",
-  });
-
-  if (!res.ok) {
-    const data = await res.json().catch(() => ({}));
-    throw new Error(data.error || "Google sign-in failed");
-  }
-
-  const responseData: AuthResponse = await res.json();
-  if (responseData.token) {
-    setToken(responseData.token);
-  } else {
-    setLoggedIn(true);
-  }
-  return responseData;
-};
-
-/**
- * Apple OAuth — exchange credential ID token
- */
-export const appleLogin = async (idToken: string, user?: unknown): Promise<AuthResponse> => {
-  const res = await fetch(`${API_BASE}/api/v1/auth/apple`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ idToken, user }),
-    credentials: "include",
-  });
-
-  if (!res.ok) {
-    const data = await res.json().catch(() => ({}));
-    throw new Error(data.error || "Apple sign-in failed");
-  }
-
-  const responseData: AuthResponse = await res.json();
-  if (responseData.token) {
-    setToken(responseData.token);
-  } else {
-    setLoggedIn(true);
-  }
-  return responseData;
-};
-
-/**
- * Microsoft OAuth — exchange access token
- */
-export const microsoftLogin = async (accessToken: string): Promise<AuthResponse> => {
-  const res = await fetch(`${API_BASE}/api/v1/auth/microsoft`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ accessToken }),
-    credentials: "include",
-  });
-
-  if (!res.ok) {
-    const data = await res.json().catch(() => ({}));
-    throw new Error(data.error || "Microsoft sign-in failed");
-  }
-
-  const responseData: AuthResponse = await res.json();
-  if (responseData.token) {
-    setToken(responseData.token);
-  } else {
-    setLoggedIn(true);
-  }
-  return responseData;
-};
-
-/**
- * Get current authenticated user session
- */
-export const fetchCurrentUser = async (): Promise<AuthUser | null> => {
-  // A dashboard opened by Chrome may have a valid API cookie before local sign-in state exists.
-  if (!isAuthenticated() && !window.location.pathname.startsWith("/dashboard")) return null;
-
-  try {
-    const token = getToken();
-    const headers: Record<string, string> = {};
-    if (token) {
-      headers["Authorization"] = `Bearer ${token}`;
-    }
-
-    const res = await fetch(`${API_BASE}/api/v1/auth/me`, {
-      method: "GET",
-      headers,
-      cache: "no-store",
-      credentials: "include",
-    });
-
-    if (res.status === 401 || res.status === 404) {
-      removeToken();
-      return null;
-    }
-    if (!res.ok) throw new Error("Failed to refresh account");
-
-    const data = await res.json();
-    setLoggedIn(true);
-    return data.user;
-  } catch {
-    throw new Error("Could not reach ProPaar. Check your connection and retry.");
-  }
-};
-
-/**
- * Logout session on backend and clean up client
- */
-export const logout = (): void => {
+export async function resetPasswordWithToken(token: string, password: string) {
+  const data = await post<{ message: string }>("reset-password", { token, password });
   setLoggedIn(false);
+  return data;
+}
 
-  if (typeof window !== "undefined") {
-    localStorage.removeItem("propar_token");
-    localStorage.removeItem("propar_added_to_chrome");
-  }
-
-  // Call logout endpoint to clear cookie
-  fetch(`${API_BASE}/api/v1/auth/logout`, {
-    method: "POST",
-    credentials: "include",
-  }).finally(() => {
-    if (typeof window !== "undefined") {
-      window.location.href = "/";
-    }
+async function readSession(): Promise<AuthUser | null> {
+  const response = await fetch(API_BASE + "/api/v1/auth/me", {
+    credentials: "include", cache: "no-store",
   });
-};
+  if (response.status === 401 || response.status === 404) return null;
+  if (!response.ok) throw new Error("Could not refresh your account.");
+  return (await response.json()).user;
+}
+
+export async function fetchCurrentUser(): Promise<AuthUser | null> {
+  localStorage.removeItem("propar_token");
+  if (!isAuthenticated() && !window.location.pathname.startsWith("/dashboard")) return null;
+  const current = await readSession();
+  setLoggedIn(Boolean(current));
+  return current;
+}
+
+export async function logout(): Promise<void> {
+  await post("logout", {});
+  setLoggedIn(false);
+  localStorage.removeItem("propar_token");
+  localStorage.removeItem("propar_added_to_chrome");
+  window.location.replace("/");
+}

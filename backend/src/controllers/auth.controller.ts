@@ -1,822 +1,270 @@
-/**
- * Authentication Controller
- *
- * Handles user registration, login, and token management
- * for email magic-link, Google, Apple, and Microsoft OAuth.
- *
- * @module controllers/auth
- */
-
-import { Request, Response } from 'express';
+import type { Request, Response } from 'express';
 import { OAuth2Client } from 'google-auth-library';
-import crypto from 'node:crypto';
-import { User, AuthProvider } from '../models/User.js';
-import { MagicToken, generateMagicToken } from '../models/MagicToken.js';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { z } from 'zod';
+import { User, type IUser } from '../models/User.js';
 import { isOwner } from '../services/owner.service.js';
 import { summarizeStyle } from '../services/style.service.js';
-import { signToken } from '../utils/jwt.js';
-import {
-  sendMagicLinkEmail,
-  isSmtpConfigured,
-  sendVerificationEmail,
-  sendPasswordResetEmail,
-} from '../utils/email.js';
+import { sessionSeconds, signToken } from '../utils/jwt.js';
+import { sessionFromRequest } from '../middleware/auth.middleware.js';
+import { sendMagicLinkEmail, isSmtpConfigured, sendVerificationEmail, sendPasswordResetEmail } from '../utils/email.js';
 import { hashPassword, verifyPassword } from '../utils/hash.js';
-import { env } from '../config/env.js';
+import { env, isProduction } from '../config/env.js';
 import { summarizeUsage } from '../services/credits.service.js';
 
-/**
- * Google OAuth client (created lazily if GOOGLE_CLIENT_ID is set)
- */
-const googleClient = env.GOOGLE_CLIENT_ID
-  ? new OAuth2Client(env.GOOGLE_CLIENT_ID)
-  : null;
+const googleClient = env.GOOGLE_CLIENT_ID ? new OAuth2Client(env.GOOGLE_CLIENT_ID) : null;
+const email = z.string().trim().max(254).email().toLowerCase();
+const password = z.string().min(8).max(256);
+const token = z.string().regex(/^[a-f0-9]{64}$/);
+const googleInput = z.object({ idToken: z.string().min(1).max(12000) });
+const linkHash = (value: string) => createHash('sha256').update(value).digest('hex');
+const linkSecret = () => randomBytes(32).toString('hex');
+const expiresIn = (minutes: number) => new Date(Date.now() + minutes * 60_000);
+const clearLinks = {
+  verificationToken: 1, verificationTokenExpiresAt: 1,
+  magicLinkHash: 1, magicLinkExpiresAt: 1,
+  resetPasswordToken: 1, resetPasswordExpiresAt: 1,
+};
+const invalidLink = { error: 'This link is invalid or expired. Request a new one.' };
+const invalidCredentials = { error: 'Invalid email or password. If you signed up with Google, continue with Google.' };
 
-// ============================================
-// Helper: Find or create user
-// ============================================
-
-function setSessionCookie(res: Response, token: string) {
-  const secure = env.NODE_ENV === 'production';
-  res.cookie('token', token, {
-    httpOnly: true, secure, sameSite: secure ? 'none' : 'lax', path: '/',
-    maxAge: token ? 7 * 24 * 60 * 60 * 1000 : 0,
+function setSessionCookie(res: Response, value: string) {
+  res.cookie('token', value, {
+    httpOnly: true, secure: isProduction, sameSite: isProduction ? 'none' : 'lax', path: '/',
+    maxAge: value ? sessionSeconds * 1000 : 0,
   });
 }
 
-interface SocialProfile {
-  email: string;
-  name: string;
-  avatarUrl?: string | undefined;
-  provider: AuthProvider;
-  providerId: string;
+function profile(user: IUser, googleVerified: boolean) {
+  return {
+    id: user._id, email: user.email, name: user.name, avatarUrl: user.avatarUrl,
+    provider: user.provider, createdAt: user.createdAt, isEmailVerified: user.isEmailVerified,
+    owner: isOwner({ email: user.email, googleVerified }, user),
+    style: summarizeStyle(user), usage: summarizeUsage(user.reviews, user.email),
+  };
 }
 
-/**
- * Find an existing user by email or create a new one.
- * If the user exists but signed up with a different provider,
- * we link the new provider (update provider + providerId).
- */
-const findOrCreateUser = async (profile: SocialProfile) => {
-  let user = await User.findOne({ email: profile.email });
+async function issueSession(res: Response, user: IUser, googleVerified = false) {
+  const jti = randomUUID();
+  // A concurrent password reset or identity change must win over a stale login.
+  const result = await User.updateOne({
+    _id: user._id, authVersion: user.authVersion ?? null, isEmailVerified: true,
+    provider: user.provider,
+  }, {
+    $set: { lastLoginAt: new Date() },
+    $push: { sessionIds: { $each: [jti], $slice: -20 } },
+  });
+  if (!result.matchedCount) return res.status(401).json({ error: 'Please sign in again.' });
+  setSessionCookie(res, signToken(String(user._id), user.email, googleVerified, jti));
+  return res.json({ user: profile(user, googleVerified) });
+}
 
+export async function getMe(req: Request, res: Response) {
+  const user = req.user && await User.findById(req.user.userId);
+  if (!user) return res.status(401).json({ error: 'Please sign in.' });
+  return res.json({ user: profile(user, req.user?.googleVerified === true) });
+}
+
+export async function logout(req: Request, res: Response) {
+  const session = sessionFromRequest(req);
+  if (session) {
+    await User.updateOne({ _id: session.userId }, { $pull: { sessionIds: session.jti } });
+  }
+  setSessionCookie(res, '');
+  return res.json({ message: 'Signed out.' });
+}
+
+interface GoogleIdentity {
+  providerId: string;
+  email: string;
+  name: string;
+  picture?: string | undefined;
+  authoritative: boolean;
+}
+
+async function signInWithGoogle(identity: GoogleIdentity, res: Response) {
+  const { providerId, name, picture, authoritative } = identity;
+  const provider = 'google';
+  const conflict = () => res.status(409).json({
+    error: 'Please use your original sign-in method or reset your email password.',
+  });
+  let user = await User.findOne({ provider, providerId });
   if (user) {
-    // Update last login and potentially provider info
-    user.lastLoginAt = new Date();
-    if (profile.provider === 'google') user.isEmailVerified = true;
-    if (profile.avatarUrl && (profile.provider === 'google' || !user.avatarUrl)) {
-      user.avatarUrl = profile.avatarUrl;
-    }
-    if (profile.name && user.name === user.email) {
-      user.name = profile.name;
-    }
-    await user.save();
-  } else {
-    user = await User.create({
-      email: profile.email,
-      name: profile.name,
-      avatarUrl: profile.avatarUrl || null,
-      provider: profile.provider,
-      providerId: profile.providerId,
-      isEmailVerified: profile.provider === 'google' || profile.provider === 'email',
-    });
-  }
-
-  return user;
-};
-
-// ============================================
-// Email Magic Link
-// ============================================
-
-/**
- * POST /api/v1/auth/email/send
- * Send a magic-link email to the user.
- */
-export const sendMagicLink = async (req: Request, res: Response): Promise<void> => {
-  try {
-    const { email } = req.body;
-
-    if (!email || typeof email !== 'string') {
-      res.status(400).json({ error: 'Email is required' });
-      return;
-    }
-
-    const normalizedEmail = email.toLowerCase().trim();
-
-    // Validate email format
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(normalizedEmail)) {
-      res.status(400).json({ error: 'Invalid email address' });
-      return;
-    }
-
-    // Invalidate any existing tokens for this email
-    await MagicToken.updateMany(
-      { email: normalizedEmail, used: false },
-      { used: true }
-    );
-
-    // Generate a new token
-    const token = generateMagicToken();
-    const expiresAt = new Date(Date.now() + 15 * 60 * 1000); // 15 minutes
-
-    await MagicToken.create({
-      email: normalizedEmail,
-      token,
-      expiresAt,
-    });
-
-    // Send the email
-    await sendMagicLinkEmail(normalizedEmail, token);
-
-    res.json({
-      message: 'Magic link sent! Check your email.',
-      email: normalizedEmail,
-      devModeConsoleOnly: !isSmtpConfigured(),
-    });
-  } catch (error) {
-    console.error('Error sending magic link:', error);
-    res.status(500).json({ error: 'Failed to send magic link' });
-  }
-};
-
-/**
- * POST /api/v1/auth/email/verify
- * Verify a magic-link token and return a JWT.
- */
-export const verifyMagicLink = async (req: Request, res: Response): Promise<void> => {
-  try {
-    const { token } = req.body;
-
-    if (!token || typeof token !== 'string') {
-      res.status(400).json({ error: 'Token is required' });
-      return;
-    }
-
-    // Find the token
-    const magicToken = await MagicToken.findOne({
-      token,
-      used: false,
-      expiresAt: { $gt: new Date() },
-    });
-
-    if (!magicToken) {
-      res.status(400).json({
-        error: 'Invalid or expired link',
-        message: 'This sign-in link is no longer valid. Please request a new one.',
-      });
-      return;
-    }
-
-    // Mark token as used
-    magicToken.used = true;
-    await magicToken.save();
-
-    // Find or create the user
-    const user = await findOrCreateUser({
-      email: magicToken.email,
-      name: magicToken.email.split('@')[0] || 'User', // Use email prefix as name
-      provider: 'email',
-      providerId: magicToken.email,
-    });
-
-    // Sign JWT
-    const jwt = signToken(user._id.toString(), user.email);
-    setSessionCookie(res, jwt);
-
-    res.json({
-      token: jwt,
-      user: {
-        id: user._id,
-        email: user.email,
-        name: user.name,
-        avatarUrl: user.avatarUrl,
-        provider: user.provider,
-        usage: summarizeUsage(user.reviews, user.email),
-      },
-    });
-  } catch (error) {
-    console.error('Error verifying magic link:', error);
-    res.status(500).json({ error: 'Failed to verify magic link' });
-  }
-};
-
-// ============================================
-// Google OAuth
-// ============================================
-
-/**
- * POST /api/v1/auth/google
- * Exchange a Google OAuth ID token for a JWT.
- */
-export const googleAuth = async (req: Request, res: Response): Promise<void> => {
-  try {
-    if (!googleClient || !env.GOOGLE_CLIENT_ID) {
-      res.status(501).json({
-        error: 'Google sign-in not configured',
-        message: 'Google OAuth is not set up on this server. Please contact the administrator.',
-      });
-      return;
-    }
-
-    const { idToken } = req.body;
-
-    if (!idToken) {
-      res.status(400).json({ error: 'Google ID token is required' });
-      return;
-    }
-
-    // Verify the Google ID token
-    const ticket = await googleClient.verifyIdToken({
-      idToken,
-      audience: env.GOOGLE_CLIENT_ID,
-    });
-
-    const payload = ticket.getPayload();
-    if (!payload?.email || !payload.email_verified) {
-      res.status(400).json({ error: 'Invalid Google token' });
-      return;
-    }
-
-    const user = await findOrCreateUser({
-      email: payload.email,
-      name: payload.name || payload.email?.split('@')[0] || 'User',
-      avatarUrl: payload.picture,
-      provider: 'google',
-      providerId: payload.sub,
-    });
-
-    const jwt = signToken(user._id.toString(), user.email, true);
-    setSessionCookie(res, jwt);
-
-    res.json({
-      token: jwt,
-      user: {
-        id: user._id,
-        email: user.email,
-        name: user.name,
-        avatarUrl: user.avatarUrl,
-        provider: user.provider,
-        owner: isOwner({ email: user.email, googleVerified: true }, user),
-        style: summarizeStyle(user),
-        usage: summarizeUsage(user.reviews, user.email),
-      },
-    });
-  } catch (error) {
-    console.error('Error with Google auth:', error);
-    res.status(401).json({ error: 'Google authentication failed' });
-  }
-};
-
-// ============================================
-// Apple OAuth (placeholder)
-// ============================================
-
-/**
- * POST /api/v1/auth/apple
- * Exchange an Apple OAuth token for a JWT.
- */
-export const appleAuth = async (req: Request, res: Response): Promise<void> => {
-  try {
-    if (!env.APPLE_CLIENT_ID) {
-      res.status(501).json({
-        error: 'Apple sign-in not configured',
-        message: 'Apple OAuth is not set up on this server. Please contact the administrator.',
-      });
-      return;
-    }
-
-    const { idToken, user: appleUser } = req.body;
-
-    if (!idToken) {
-      res.status(400).json({ error: 'Apple ID token is required' });
-      return;
-    }
-
-    // Decode Apple JWT payload (in production, verify the signature too)
-    const parts = idToken.split('.');
-    if (parts.length !== 3) {
-      res.status(400).json({ error: 'Invalid Apple token format' });
-      return;
-    }
-
-    const payload = JSON.parse(Buffer.from(parts[1], 'base64url').toString());
-
-    if (!payload.email) {
-      res.status(400).json({ error: 'Email not found in Apple token' });
-      return;
-    }
-
-    const name = appleUser?.name
-      ? `${appleUser.name.firstName || ''} ${appleUser.name.lastName || ''}`.trim()
-      : payload.email.split('@')[0];
-
-    const user = await findOrCreateUser({
-      email: payload.email,
-      name,
-      provider: 'apple',
-      providerId: payload.sub,
-    });
-
-    const jwt = signToken(user._id.toString(), user.email);
-    setSessionCookie(res, jwt);
-
-    res.json({
-      token: jwt,
-      user: {
-        id: user._id,
-        email: user.email,
-        name: user.name,
-        avatarUrl: user.avatarUrl,
-        provider: user.provider,
-        usage: summarizeUsage(user.reviews, user.email),
-      },
-    });
-  } catch (error) {
-    console.error('Error with Apple auth:', error);
-    res.status(401).json({ error: 'Apple authentication failed' });
-  }
-};
-
-// ============================================
-// Microsoft OAuth
-// ============================================
-
-/**
- * POST /api/v1/auth/microsoft
- * Exchange a Microsoft access token for a JWT.
- */
-export const microsoftAuth = async (req: Request, res: Response): Promise<void> => {
-  try {
-    if (!env.MICROSOFT_CLIENT_ID) {
-      res.status(501).json({
-        error: 'Microsoft sign-in not configured',
-        message: 'Microsoft OAuth is not set up on this server. Please contact the administrator.',
-      });
-      return;
-    }
-
-    const { accessToken } = req.body;
-
-    if (!accessToken) {
-      res.status(400).json({ error: 'Microsoft access token is required' });
-      return;
-    }
-
-    // Use the Microsoft Graph API to get user profile
-    const profileResponse = await fetch('https://graph.microsoft.com/v1.0/me', {
-      headers: { Authorization: `Bearer ${accessToken}` },
-    });
-
-    if (!profileResponse.ok) {
-      res.status(401).json({ error: 'Invalid Microsoft token' });
-      return;
-    }
-
-    const profile = await profileResponse.json() as {
-      mail?: string;
-      userPrincipalName?: string;
-      displayName?: string;
-      id?: string;
-    };
-
-    if (!profile.mail && !profile.userPrincipalName) {
-      res.status(400).json({ error: 'Email not found in Microsoft profile' });
-      return;
-    }
-
-    const email = (profile.mail || profile.userPrincipalName) as string;
-
-    const user = await findOrCreateUser({
-      email,
-      name: profile.displayName || email.split('@')[0] || 'User',
-      provider: 'microsoft',
-      providerId: profile.id || email,
-    });
-
-    const jwt = signToken(user._id.toString(), user.email);
-    setSessionCookie(res, jwt);
-
-    res.json({
-      token: jwt,
-      user: {
-        id: user._id,
-        email: user.email,
-        name: user.name,
-        avatarUrl: user.avatarUrl,
-        provider: user.provider,
-        usage: summarizeUsage(user.reviews, user.email),
-      },
-    });
-  } catch (error) {
-    console.error('Error with Microsoft auth:', error);
-    res.status(401).json({ error: 'Microsoft authentication failed' });
-  }
-};
-
-// ============================================
-// Current User
-// ============================================
-
-/**
- * GET /api/v1/auth/me
- * Get the currently authenticated user.
- * Requires the `requireAuth` middleware.
- */
-export const getMe = async (req: Request, res: Response): Promise<void> => {
-  try {
-    if (!req.user) {
-      res.status(401).json({ error: 'Not authenticated' });
-      return;
-    }
-
-    const user = await User.findById(req.user.userId).select('-__v');
-
-    if (!user) {
-      res.status(404).json({ error: 'User not found' });
-      return;
-    }
-
-    res.set('Cache-Control', 'no-store');
-    res.json({
-      user: {
-        id: user._id,
-        email: user.email,
-        name: user.name,
-        avatarUrl: user.avatarUrl,
-        provider: user.provider,
-        createdAt: user.createdAt,
-        isEmailVerified: user.isEmailVerified,
-        owner: isOwner(req.user, user),
-        style: summarizeStyle(user),
-        usage: summarizeUsage(user.reviews, user.email),
-      },
-    });
-  } catch (error) {
-    console.error('Error fetching user:', error);
-    res.status(500).json({ error: 'Failed to fetch user data' });
-  }
-};
-
-// ============================================
-// Password Auth Controllers
-// ============================================
-
-/**
- * POST /api/v1/auth/check
- * Check if an email address exists in the system.
- */
-export const checkEmail = async (req: Request, res: Response): Promise<void> => {
-  try {
-    const { email } = req.body;
-    if (!email || typeof email !== 'string') {
-      res.status(400).json({ error: 'Email is required' });
-      return;
-    }
-
-    const normalizedEmail = email.toLowerCase().trim();
-    const user = await User.findOne({ email: normalizedEmail });
-
-    if (user) {
-      res.json({ exists: true, provider: user.provider });
-    } else {
-      res.json({ exists: false });
-    }
-  } catch (error) {
-    console.error('Error checking email:', error);
-    res.status(500).json({ error: 'Failed to verify email availability' });
-  }
-};
-
-/**
- * POST /api/v1/auth/signup
- * Create a new user account with email & password.
- */
-export const signUp = async (req: Request, res: Response): Promise<void> => {
-  try {
-    const { email, name, password } = req.body;
-
-    if (!email || !name || !password) {
-      res.status(400).json({ error: 'Email, name, and password are required' });
-      return;
-    }
-
-    const normalizedEmail = email.toLowerCase().trim();
-
-    // Check duplicate
-    const existingUser = await User.findOne({ email: normalizedEmail });
-    if (existingUser) {
-      res.status(400).json({ error: 'An account with this email already exists.' });
-      return;
-    }
-
-    // Validate inputs
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(normalizedEmail)) {
-      res.status(400).json({ error: 'Invalid email address format' });
-      return;
-    }
-
-    if (password.length < 8) {
-      res.status(400).json({ error: 'Password must be at least 8 characters long' });
-      return;
-    }
-
-    // Generate verification token
-    const token = crypto.randomBytes(32).toString('hex');
-    const tokenExpires = new Date(Date.now() + 24 * 60 * 60 * 1000); // 24 hours
-
-    // Hash password
-    const hashedPassword = await hashPassword(password);
-
-    // Create user
-    await User.create({
-      email: normalizedEmail,
-      name: name.trim(),
-      password: hashedPassword,
-      provider: 'email',
-      isEmailVerified: false,
-      verificationToken: token,
-      verificationTokenExpiresAt: tokenExpires,
-    });
-
-    // Send verification email
-    await sendVerificationEmail(normalizedEmail, token);
-
-    res.status(201).json({
-      message: 'Account created! Please check your email to verify your account.',
-      email: normalizedEmail,
-      devModeConsoleOnly: !isSmtpConfigured(),
-    });
-  } catch (error) {
-    console.error('Error in signup:', error);
-    res.status(500).json({ error: 'Registration failed. Please try again.' });
-  }
-};
-
-/**
- * POST /api/v1/auth/login
- * Authenticate user credentials and issue cookie.
- */
-export const login = async (req: Request, res: Response): Promise<void> => {
-  try {
-    const { email, password } = req.body;
-
-    if (!email || !password) {
-      res.status(400).json({ error: 'Email and password are required' });
-      return;
-    }
-
-    const normalizedEmail = email.toLowerCase().trim();
-
-    // Select the password field explicitly
-    const user = await User.findOne({ email: normalizedEmail }).select('+password');
-
-    if (!user) {
-      res.status(401).json({
-        error: 'User not found',
-        message: 'No account exists with this email address.',
-      });
-      return;
-    }
-
-    if (user.provider !== 'email') {
-      res.status(400).json({
-        error: 'Social account detected',
-        message: `This account uses ${user.provider} sign-in. Please log in using that option.`,
-      });
-      return;
-    }
-
-    if (!user.password) {
-      res.status(400).json({
-        error: 'Password not set',
-        message: 'This account does not have a password configured.',
-      });
-      return;
-    }
-
-    // Verify password
-    const isMatch = await verifyPassword(password, user.password);
-    if (!isMatch) {
-      res.status(401).json({
-        error: 'Wrong password',
-        message: 'The password you entered is incorrect.',
-      });
-      return;
-    }
-
-    // Check verification status
-    if (!user.isEmailVerified) {
-      // Regenerate verification token if needed
-      let token = user.verificationToken;
-      if (!token) {
-        token = crypto.randomBytes(32).toString('hex');
-        user.verificationToken = token;
-        user.verificationTokenExpiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
-        await user.save();
-      }
-      
-      // Resend verification email
-      await sendVerificationEmail(user.email, token);
-
-      res.status(403).json({
-        error: 'Unverified email',
-        message: 'Your email address is unverified. We have sent a new verification link to your inbox.',
-      });
-      return;
-    }
-
-    // Update last login
-    user.lastLoginAt = new Date();
-    await user.save();
-
-    // Sign JWT
-    const jwt = signToken(user._id.toString(), user.email);
-    setSessionCookie(res, jwt);
-
-    res.json({
-      token: jwt,
-      user: {
-        id: user._id,
-        email: user.email,
-        name: user.name,
-        avatarUrl: user.avatarUrl,
-        provider: user.provider,
-        usage: summarizeUsage(user.reviews, user.email),
-        isEmailVerified: user.isEmailVerified,
-      },
-    });
-  } catch (error) {
-    console.error('Error in login:', error);
-    res.status(500).json({ error: 'Login failed' });
-  }
-};
-
-/**
- * POST /api/v1/auth/verify-email
- * Process email verification link.
- */
-export const verifyEmail = async (req: Request, res: Response): Promise<void> => {
-  try {
-    const { token } = req.body;
-    if (!token || typeof token !== 'string') {
-      res.status(400).json({ error: 'Verification token is required' });
-      return;
-    }
-
-    // Find unverified user with non-expired token
-    const user = await User.findOne({
-      verificationToken: token,
-      verificationTokenExpiresAt: { $gt: new Date() },
-    }).select('+verificationToken +verificationTokenExpiresAt');
-
-    if (!user) {
-      res.status(400).json({
-        error: 'Invalid or expired token',
-        message: 'This verification link is invalid or has expired. Please sign up or log in again to request a new link.',
-      });
-      return;
-    }
-
-    // Mark as verified
+    if (user.email !== identity.email || user.provider !== provider || user.providerId !== providerId) return conflict();
+    if (picture) user.avatarUrl = picture;
     user.isEmailVerified = true;
-    user.verificationToken = undefined as any;
-    user.verificationTokenExpiresAt = undefined as any;
     await user.save();
-
-    // Issue JWT
-    const jwt = signToken(user._id.toString(), user.email);
-    setSessionCookie(res, jwt);
-
-    res.json({
-      token: jwt,
-      user: {
-        id: user._id,
-        email: user.email,
-        name: user.name,
-        avatarUrl: user.avatarUrl,
-        provider: user.provider,
-        usage: summarizeUsage(user.reviews, user.email),
-        isEmailVerified: true,
-      },
-    });
-  } catch (error) {
-    console.error('Error in verify email:', error);
-    res.status(500).json({ error: 'Failed to verify email address' });
+    return issueSession(res, user, true);
   }
-};
+  // A third-party mailbox linked to a Google account needs separate mailbox verification.
+  if (!authoritative) return res.status(403).json({ error: 'Please use email sign-up for this address.' });
+  const existing = await User.findOne({ email: identity.email }).select('+verificationToken');
+  const fields = { provider, providerId, name, avatarUrl: picture ?? null, isEmailVerified: true };
+  if (existing) {
+    // Old Google logins could mark a password account verified while leaving
+    // its original verification challenge outstanding. Never activate that password.
+    if (existing.provider !== 'email' || (existing.isEmailVerified && !existing.verificationToken)) return conflict();
+    user = await User.findOneAndUpdate({
+      _id: existing._id, provider: 'email', authVersion: existing.authVersion ?? null,
+      $or: [{ isEmailVerified: false }, { verificationToken: { $type: 'string' } }],
+    }, {
+      $set: { ...fields, sessionIds: [], authVersion: randomUUID() },
+      $unset: { ...clearLinks, password: 1 },
+    }, { new: true });
+    if (!user) return conflict();
+  } else {
+    user = await User.create({ ...fields, email: identity.email });
+  }
+  return issueSession(res, user, true);
+}
 
-/**
- * POST /api/v1/auth/forgot-password
- * Send password reset link to user.
- */
-export const forgotPassword = async (req: Request, res: Response): Promise<void> => {
-  try {
-    const { email } = req.body;
-    if (!email || typeof email !== 'string') {
-      res.status(400).json({ error: 'Email is required' });
-      return;
-    }
+export async function googleAuth(req: Request, res: Response) {
+  if (!googleClient || !env.GOOGLE_CLIENT_ID) return res.sendStatus(404);
+  const input = googleInput.safeParse(req.body);
+  if (!input.success) return res.status(400).json({ error: 'Google sign-in required.' });
+  const ticket = await googleClient.verifyIdToken({
+    idToken: input.data.idToken, audience: env.GOOGLE_CLIENT_ID,
+  }).catch(() => undefined);
+  const data = ticket?.getPayload();
+  const address = email.safeParse(data?.email);
+  if (!address.success || !data?.sub || data.email_verified !== true) {
+    return res.status(401).json({ error: 'Google sign-in failed.' });
+  }
+  return signInWithGoogle({
+    providerId: data.sub, email: address.data,
+    name: data.name || address.data.split('@')[0] || 'User', picture: data.picture,
+    authoritative: address.data.endsWith('@gmail.com') || Boolean(data.hd),
+  }, res);
+}
 
-    const normalizedEmail = email.toLowerCase().trim();
-    const user = await User.findOne({ email: normalizedEmail });
+function mailUnavailable(res: Response) {
+  return res.status(503).json({ error: 'Email delivery is unavailable. Please try again later.' });
+}
 
-    // Consistent return message to prevent user enumeration
-    const successResponse = {
-      message: 'If an account exists with that email, a password reset link has been sent.',
-    };
+// Keep SMTP latency and delivery failures out of public account lookup responses.
+function sendInBackground(delivery: Promise<void>) {
+  void delivery.catch(() => console.error('Account email delivery failed'));
+}
 
-    if (!user) {
-      res.json(successResponse);
-      return;
-    }
+async function resendVerification(user: IUser) {
+  const raw = linkSecret();
+  const updated = await User.updateOne({ _id: user._id, provider: 'email', isEmailVerified: false }, {
+    $set: { verificationToken: linkHash(raw), verificationTokenExpiresAt: expiresIn(1440) },
+  });
+  if (updated.matchedCount) sendInBackground(sendVerificationEmail(user.email, raw));
+}
 
-    if (user.provider !== 'email') {
-      res.status(400).json({
-        error: 'Social account detected',
-        message: 'This email is linked to a social sign-in account. You do not have a password to reset.',
+export async function signUp(req: Request, res: Response) {
+  const input = z.object({ email, name: z.string().trim().min(1).max(100), password }).safeParse(req.body);
+  if (!input.success) return res.status(400).json({ error: 'Enter a valid name, email and password (8–256 characters).' });
+  if (!isSmtpConfigured()) return mailUnavailable(res);
+  const { email: address, name } = input.data;
+  const response = { message: 'Check your inbox if this address can be registered.', email: address };
+  const raw = linkSecret();
+  const hashed = await hashPassword(input.data.password);
+  const existing = await User.findOne({ email: address });
+  if (existing) {
+    if (existing.provider === 'email' && !existing.isEmailVerified) await resendVerification(existing);
+  } else {
+    try {
+      await User.create({
+        email: address, name, password: hashed, provider: 'email', isEmailVerified: false,
+        verificationToken: linkHash(raw), verificationTokenExpiresAt: expiresIn(1440),
       });
-      return;
+    } catch (error) {
+      if ((error as { code?: number }).code === 11000) return res.status(201).json(response);
+      throw error;
     }
-
-    // Generate reset token
-    const token = crypto.randomBytes(32).toString('hex');
-    const tokenExpires = new Date(Date.now() + 60 * 60 * 1000); // 1 hour
-
-    user.resetPasswordToken = token;
-    user.resetPasswordExpiresAt = tokenExpires;
-    await user.save();
-
-    // Send reset email
-    await sendPasswordResetEmail(user.email, token);
-
-    res.json(successResponse);
-  } catch (error) {
-    console.error('Error in forgotPassword:', error);
-    res.status(500).json({ error: 'Failed to send password reset request' });
+    sendInBackground(sendVerificationEmail(address, raw));
   }
-};
+  return res.status(201).json(response);
+}
 
-/**
- * POST /api/v1/auth/reset-password
- * Process new password input and reset credentials.
- */
-export const resetPassword = async (req: Request, res: Response): Promise<void> => {
-  try {
-    const { token, password } = req.body;
+// Equalize the password derivation work for missing and non-password accounts.
+const dummyHash = hashPassword(linkSecret());
 
-    if (!token || !password) {
-      res.status(400).json({ error: 'Token and new password are required' });
-      return;
-    }
-
-    if (password.length < 8) {
-      res.status(400).json({ error: 'Password must be at least 8 characters long' });
-      return;
-    }
-
-    const user = await User.findOne({
-      resetPasswordToken: token,
-      resetPasswordExpiresAt: { $gt: new Date() },
-    }).select('+resetPasswordToken +resetPasswordExpiresAt');
-
-    if (!user) {
-      res.status(400).json({
-        error: 'Invalid or expired token',
-        message: 'The password reset token is invalid or has expired. Please request a new one.',
-      });
-      return;
-    }
-
-    // Hash new password
-    const hashedPassword = await hashPassword(password);
-    user.password = hashedPassword;
-    user.resetPasswordToken = undefined as any;
-    user.resetPasswordExpiresAt = undefined as any;
-    await user.save();
-
-    // Clear session cookies for security
-    setSessionCookie(res, '');
-
-    res.json({ message: 'Password has been reset successfully. Please log in.' });
-  } catch (error) {
-    console.error('Error in resetPassword:', error);
-    res.status(500).json({ error: 'Password reset failed' });
+export async function login(req: Request, res: Response) {
+  const input = z.object({ email, password: z.string().min(1).max(256) }).safeParse(req.body);
+  if (!input.success) return res.status(401).json(invalidCredentials);
+  const user = await User.findOne({ email: input.data.email, provider: 'email' }).select('+password +verificationToken');
+  const valid = await verifyPassword(input.data.password, user?.password || await dummyHash);
+  if (!user?.password || !valid) return res.status(401).json(invalidCredentials);
+  if (!user.isEmailVerified) {
+    if (!isSmtpConfigured()) return mailUnavailable(res);
+    await resendVerification(user);
+    return res.status(403).json({ error: 'Unverified email', message: 'Please check your inbox.' });
   }
-};
-
-/**
- * POST /api/v1/auth/logout
- * Destroy session and clear HttpOnly cookie.
- */
-export const logout = async (_req: Request, res: Response): Promise<void> => {
-  try {
-    setSessionCookie(res, '');
-    res.json({ message: 'Logged out successfully' });
-  } catch (error) {
-    console.error('Error in logout:', error);
-    res.status(500).json({ error: 'Logout failed' });
+  if (user.verificationToken) {
+    return res.status(403).json({ error: 'Reset your password or continue with Google to secure your account.' });
   }
-};
+  return issueSession(res, user);
+}
+
+export async function verifyEmail(req: Request, res: Response) {
+  const input = z.object({ token, password }).safeParse(req.body);
+  if (!input.success) return res.status(400).json(invalidLink);
+  const filter = { provider: 'email', isEmailVerified: false, verificationToken: linkHash(input.data.token) };
+  const pending = await User.findOne({ ...filter, verificationTokenExpiresAt: { $gt: new Date() } }).select('+password');
+  if (!pending?.password || !await verifyPassword(input.data.password, pending.password)) {
+    return res.status(400).json({ error: 'Check your link and sign-up password, or request a password reset.' });
+  }
+  const user = await User.findOneAndUpdate({
+    ...filter, _id: pending._id, verificationTokenExpiresAt: { $gt: new Date() },
+  }, {
+    $set: { isEmailVerified: true, authVersion: randomUUID(), sessionIds: [] }, $unset: clearLinks,
+  }, { new: true });
+  if (!user) return res.status(400).json(invalidLink);
+  return issueSession(res, user);
+}
+
+async function requestLink(req: Request, res: Response, reset: boolean) {
+  const input = z.object({ email }).safeParse(req.body);
+  if (!input.success) return res.status(400).json({ error: 'Enter a valid email address.' });
+  if (!isSmtpConfigured()) return mailUnavailable(res);
+  const address = input.data.email;
+  const raw = linkSecret();
+  const user = await User.findOneAndUpdate({
+    email: address, provider: 'email',
+    ...(!reset ? { isEmailVerified: true, verificationToken: null } : {}),
+  }, { $set: reset
+    ? { resetPasswordToken: linkHash(raw), resetPasswordExpiresAt: expiresIn(60) }
+    : { magicLinkHash: linkHash(raw), magicLinkExpiresAt: expiresIn(15) },
+  });
+  if (user) {
+    sendInBackground(reset ? sendPasswordResetEmail(address, raw) : sendMagicLinkEmail(address, raw));
+  } else if (!reset) {
+    const pending = await User.findOne({ email: address, provider: 'email', isEmailVerified: false });
+    if (pending) await resendVerification(pending);
+  }
+  return res.json({ email: address, message: 'If this email is eligible, we will send a link. Check your inbox.' });
+}
+
+export const sendMagicLink = (req: Request, res: Response) => requestLink(req, res, false);
+export const forgotPassword = (req: Request, res: Response) => requestLink(req, res, true);
+
+export async function verifyMagicLink(req: Request, res: Response) {
+  const input = z.object({ token }).safeParse(req.body);
+  if (!input.success) return res.status(400).json(invalidLink);
+  const user = await User.findOneAndUpdate({
+    provider: 'email', isEmailVerified: true, verificationToken: null,
+    magicLinkHash: linkHash(input.data.token), magicLinkExpiresAt: { $gt: new Date() },
+  }, { $unset: { magicLinkHash: 1, magicLinkExpiresAt: 1 } }, { new: true });
+  if (!user) return res.status(400).json(invalidLink);
+  return issueSession(res, user);
+}
+
+export async function resetPassword(req: Request, res: Response) {
+  const input = z.object({ token, password }).safeParse(req.body);
+  if (!input.success) return res.status(400).json(invalidLink);
+  const hashed = await hashPassword(input.data.password);
+  const updated = await User.updateOne({
+    provider: 'email', resetPasswordToken: linkHash(input.data.token),
+    resetPasswordExpiresAt: { $gt: new Date() },
+  }, {
+    $set: { password: hashed, isEmailVerified: true, authVersion: randomUUID(), sessionIds: [] },
+    $unset: clearLinks,
+  });
+  if (!updated.matchedCount) return res.status(400).json(invalidLink);
+  setSessionCookie(res, '');
+  return res.json({ message: 'Password reset. Please sign in again.' });
+}

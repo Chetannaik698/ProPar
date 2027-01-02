@@ -64,7 +64,6 @@ interface ErrorResponse {
  * It catches all errors and formats them into consistent JSON responses.
  *
  * In production, stack traces are hidden from the client for security.
- * In development, stack traces are included to aid debugging.
  *
  * @param err - The error object
  * @param req - Express request object
@@ -93,15 +92,15 @@ export const errorHandler = (
     isOperational = false;
   }
 
-  // Log error for debugging
-  console.error('❌ Error:', {
-    ...(process.env['NODE_ENV'] === 'development' ? { message: err.message, stack: err.stack } : {}),
-    url: req.path,
-    method: req.method,
-    ip: req.ip,
-    statusCode,
-    isOperational,
-  });
+  // Parser and third-party errors may include submitted content or credentials.
+  if ('type' in err && err.type === 'entity.too.large') {
+    statusCode = 413;
+    message = 'Request too large';
+  } else if ('type' in err && err.type === 'entity.parse.failed') {
+    statusCode = 400;
+    message = 'Invalid JSON';
+  }
+  console.error('Request failed', { method: req.method, statusCode, isOperational });
 
   // Build error response
   const errorResponse: ErrorResponse = {
@@ -112,11 +111,6 @@ export const errorHandler = (
       statusCode,
     },
   };
-
-  // Include stack trace in development mode
-  if (process.env['NODE_ENV'] === 'development' && err.stack) {
-    errorResponse.error.stack = err.stack;
-  }
 
   // Send response
   res.status(statusCode).json(errorResponse);

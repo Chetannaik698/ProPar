@@ -1,0 +1,4 @@
+ProPaar Instagram Story
+Built-in imagegen
+
+Design one minimalist white 9:16 Instagram Story for ProPaar. Use the reference logo exactly, polished silver with subtle indigo edges like the Reel, centered above “ProPaar” in large black Fraunces serif. Set “propaar.netlify.app” below in clean blue sans serif. Keep the lower third clear for a link sticker. No other text, frames, buttons or decorations.

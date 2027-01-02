@@ -2,7 +2,7 @@
  * User Model
  *
  * Stores user accounts for authentication.
- * Supports multiple auth providers (Google, Apple, Microsoft, Email magic-link).
+ * Google and email sign-in. Retain earlier provider labels for historical records.
  *
  * @module models/User
  */
@@ -59,6 +59,10 @@ export interface IUser extends Document {
   name: string;
   password?: string;
   isEmailVerified: boolean;
+  sessionIds: string[];
+  authVersion?: string;
+  magicLinkHash?: string;
+  magicLinkExpiresAt?: Date;
   verificationToken?: string;
   verificationTokenExpiresAt?: Date;
   resetPasswordToken?: string;
@@ -102,6 +106,10 @@ const userSchema = new Schema<IUser>(
       type: Boolean,
       default: false,
     },
+    sessionIds: { type: [String], default: [], select: false },
+    authVersion: { type: String, default: null },
+    magicLinkHash: { type: String, select: false },
+    magicLinkExpiresAt: { type: Date, select: false },
     verificationToken: {
       type: String,
       default: null,
@@ -150,5 +158,9 @@ const userSchema = new Schema<IUser>(
  * Compound index for provider lookups
  */
 userSchema.index({ provider: 1, providerId: 1 });
+userSchema.index({ providerId: 1, provider: 1 }, {
+  unique: true,
+  partialFilterExpression: { providerId: { $type: 'string' } },
+});
 
 export const User = mongoose.model<IUser>('User', userSchema);

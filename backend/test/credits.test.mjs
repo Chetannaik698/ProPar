@@ -11,7 +11,8 @@ const { createApp } = await import('../dist/app.js');
 const { User } = await import('../dist/models/User.js');
 const { AnalysisService } = await import('../dist/services/analysis.service.js');
 const { summarizeUsage } = await import('../dist/services/credits.service.js');
-const { signToken } = await import('../dist/utils/jwt.js');
+const { signToken, verifyToken } = await import('../dist/utils/jwt.js');
+const { AuthWindow } = await import('../dist/middleware/authLimit.js');
 
 test('the daily balance resets at Pacific midnight in winter and summer while scores persist', () => {
   for (const midnight of ['2027-01-02T08:00:00Z', '2027-07-02T07:00:00Z']) {
@@ -36,6 +37,7 @@ test('the daily balance resets at Pacific midnight in winter and summer while sc
 });
 
 test('Google sign-in refreshes the photo and shares the existing balance with the extension cookie', async t => {
+  t.mock.method(AuthWindow, 'findOneAndUpdate', async () => ({ count: 1 }));
   const { OAuth2Client } = await import('google-auth-library');
   const account = new User({
     name: 'Sam', email: 'sam@example.test', provider: 'google', providerId: 'google-id',
@@ -50,6 +52,8 @@ test('Google sign-in refreshes the photo and shares the existing balance with th
   t.mock.method(User.collection, 'findOne', async () => ({ ...account }));
   t.mock.method(User.collection, 'updateOne', async (_filter, update) => {
     Object.assign(account, update.$set);
+    if (update.$push?.sessionIds) account.sessionIds.push(...update.$push.sessionIds.$each);
+    if (update.$pull?.sessionIds) account.sessionIds = account.sessionIds.filter(id => id !== update.$pull.sessionIds);
     return { matchedCount: 1, modifiedCount: 1 };
   });
   const server = createApp().listen(0, '127.0.0.1');
@@ -63,7 +67,9 @@ test('Google sign-in refreshes the photo and shares the existing balance with th
   assert.equal(login.status, 200);
   const cookie = login.headers.get('set-cookie');
   assert.match(cookie, /HttpOnly/);
-  const user = (await login.json()).user;
+  const response = await login.json();
+  assert.equal(response.token, undefined);
+  const user = response.user;
   assert.equal(user.usage.remaining, 4);
   assert.equal(user.avatarUrl, picture);
   const headers = { cookie: cookie.split(';')[0] };
@@ -75,11 +81,14 @@ test('Google sign-in refreshes the photo and shares the existing balance with th
   assert.equal(data.usage.remaining, 4);
   const logout = await fetch(url + 'logout', { method: 'POST', headers });
   assert.match(logout.headers.get('set-cookie'), /Max-Age=0/);
+  assert.equal((await fetch(url + 'me', { headers })).status, 401);
 });
 
 test('five daily credits are shared across installs and concurrent reviews', async t => {
   const account = new User({ name: 'Sam', email: 'sam@example.test', provider: 'google', avatarUrl: 'https://lh3.googleusercontent.com/example' });
   const token = signToken(account.id, account.email);
+  account.isEmailVerified = true;
+  account.sessionIds = [verifyToken(token).jti];
   const reviews = [];
   // Exercise the real schema and Mongoose casting against an isolated fixture collection.
   const data = () => ({ ...account.toObject(), reviews: structuredClone(reviews) });
@@ -149,7 +158,7 @@ test('five daily credits are shared across installs and concurrent reviews', asy
   reviews.push({ requestId: randomUUID(), expiresAt: new Date(0) });
   const responses = await Promise.all(Array.from({ length: 12 }, () => post('private draft')));
   assert.equal(responses.filter(response => response.ok).length, 4);
-  const exhausted = await post('sixth', undefined, { Authorization: 'Bearer ' + signToken(account.id, account.email) });
+  const exhausted = await post('sixth', undefined, { Authorization: 'Bearer ' + token });
   assert.equal(exhausted.status, 403);
   assert.equal((await exhausted.json()).error.code, 'CREDITS_EXHAUSTED');
   assert.equal(calls, 7);

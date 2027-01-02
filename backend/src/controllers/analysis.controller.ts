@@ -44,17 +44,19 @@ export const analyzePrompt = async (req: Request, res: Response, next: NextFunct
       parseResult.data.prompt,
       parseResult.data.platform,
       parseResult.data.clarificationAnswers ?? [],
-      parseResult.data.history ?? [],
+      personalize ? parseResult.data.history ?? [] : [],
       personalize ? account : undefined
     );
     const creditsRemaining = result.analysis.needsClarification
       ? await releaseReview(userId, requestId)
-      : await completeReview(userId, requestId, result.analysis.thinkingScore, result.styleTags);
+      : await completeReview(userId, requestId, result.analysis.thinkingScore);
     reserved = false;
     if (personalize && !result.analysis.needsClarification) {
       // A reset during generation invalidates the original version.
-      await User.updateOne({ _id: userId, styleVersion: account.styleVersion }, {
-        $push: { styleSamples: { $each: [styleSample(result.styleTags)], $slice: -STYLE_WINDOW } },
+      const sample = styleSample(result.styleTags);
+      await User.updateOne({ _id: userId, styleVersion: account.styleVersion, 'reviews.requestId': requestId }, {
+        $set: { 'reviews.$.styleTags': sample.tags },
+        $push: { styleSamples: { $each: [sample], $slice: -STYLE_WINDOW } },
       }).catch(() => console.warn('Skipped updating writing preferences'));
     }
     const [seconds, nanoseconds] = process.hrtime(startTime);

@@ -1,56 +1,32 @@
-/**
- * Email Utility
- *
- * Send transactional emails (magic-link login, etc.).
- * Falls back to console logging in development when SMTP is not configured.
- *
- * @module utils/email
- */
-
 import nodemailer from 'nodemailer';
-import { env } from '../config/env.js';
+import { env, isProduction } from '../config/env.js';
 
-/**
- * Create a nodemailer transporter.
- * In development mode without SMTP config, logs emails to the console.
- */
-const createTransporter = () => {
-  if (env.SMTP_HOST && env.SMTP_USER) {
-    return nodemailer.createTransport({
-      host: env.SMTP_HOST,
-      port: env.SMTP_PORT,
-      secure: env.SMTP_PORT === 465,
-      auth: {
-        user: env.SMTP_USER,
-        pass: env.SMTP_PASS,
-      },
-    });
-  }
+const origin = new URL(env.FRONTEND_URL).origin;
+const transporter = env.SMTP_HOST && env.SMTP_USER && env.SMTP_PASS &&
+  (!isProduction || origin.startsWith('https://'))
+  ? nodemailer.createTransport({
+    host: env.SMTP_HOST,
+    port: env.SMTP_PORT,
+    secure: env.SMTP_PORT === 465,
+    requireTLS: isProduction,
+    auth: { user: env.SMTP_USER, pass: env.SMTP_PASS },
+  }) : null;
 
-  // In dev, return null — we'll log to console
-  return null;
-};
+export const isSmtpConfigured = () => Boolean(transporter);
 
-const transporter = createTransporter();
+async function deliver(to: string, subject: string, html: string) {
+  if (!transporter) throw new Error('Email unavailable');
+  const from = env.SMTP_FROM || (env.SMTP_USER?.includes('@') ? env.SMTP_USER : 'onboarding@resend.dev');
+  await transporter.sendMail({
+    from: '"ProPaar" <' + from + '>',
+    to, subject, html,
+  });
+}
 
-/**
- * Check if SMTP transporter is configured and active.
- * Used by controllers to provide helpful feedback to clients in dev mode.
- */
-export const isSmtpConfigured = (): boolean => {
-  return transporter !== null;
-};
-
-/**
- * Send a magic-link email
- *
- * @param to    - Recipient email
- * @param token - Magic-link token
- */
 export const sendMagicLinkEmail = async (to: string, token: string): Promise<void> => {
-  const magicLink = `${env.FRONTEND_URL}/auth/callback?token=${token}&type=email`;
+  const magicLink = `${origin}/auth/callback#token=${token}&type=email`;
 
-  const subject = 'Sign in to ProPar';
+  const subject = 'Sign in to ProPaar';
   const html = `
     <div style="font-family: 'Inter', -apple-system, sans-serif; max-width: 480px; margin: 0 auto; padding: 40px 24px;">
       <div style="text-align: center; margin-bottom: 32px;">
@@ -58,12 +34,12 @@ export const sendMagicLinkEmail = async (to: string, token: string): Promise<voi
           <span style="display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; background: #0B0D12; border-radius: 6px;">
             <span style="display: block; width: 10px; height: 10px; background: #2F5DE0; border-radius: 50%;"></span>
           </span>
-          <span style="font-size: 18px; font-weight: 600; color: #0B0D12; letter-spacing: -0.01em;">ProPar</span>
+          <span style="font-size: 18px; font-weight: 600; color: #0B0D12; letter-spacing: -0.01em;">ProPaar</span>
         </div>
       </div>
 
       <h1 style="font-size: 24px; font-weight: 500; color: #0B0D12; margin: 0 0 12px; text-align: center;">
-        Sign in to ProPar
+        Sign in to ProPaar
       </h1>
       <p style="font-size: 15px; color: #3B3F46; line-height: 1.6; text-align: center; margin: 0 0 28px;">
         Click the button below to securely sign in. This link will expire in 15 minutes.
@@ -72,7 +48,7 @@ export const sendMagicLinkEmail = async (to: string, token: string): Promise<voi
       <div style="text-align: center; margin: 0 0 28px;">
         <a href="${magicLink}"
            style="display: inline-block; background: #0B0D12; color: #ffffff; text-decoration: none; font-size: 15px; font-weight: 500; padding: 14px 32px; border-radius: 999px;">
-          Sign in to ProPar
+          Sign in to ProPaar
         </a>
       </div>
 
@@ -82,29 +58,12 @@ export const sendMagicLinkEmail = async (to: string, token: string): Promise<voi
 
       <hr style="border: none; border-top: 1px solid #E7E9EC; margin: 32px 0;" />
       <p style="font-size: 12px; color: #8A8F98; text-align: center;">
-        © ${new Date().getFullYear()} ProPar. Think before you send.
+        © ${new Date().getFullYear()} ProPaar. Think before you send.
       </p>
     </div>
   `;
 
-  if (transporter) {
-    await transporter.sendMail({
-      from: `"ProPar" <${env.SMTP_FROM || (env.SMTP_USER?.includes('@') ? env.SMTP_USER : 'onboarding@resend.dev')}>`,
-      to,
-      subject,
-      html,
-    });
-    console.log(`📧 Magic link email sent to ${to}`);
-  } else {
-    // Dev fallback: log the magic link to the console
-    console.log('');
-    console.log('═══════════════════════════════════════════════');
-    console.log('📧 MAGIC LINK EMAIL (dev mode — no SMTP configured)');
-    console.log(`   To: ${to}`);
-    console.log(`   Link: ${magicLink}`);
-    console.log('═══════════════════════════════════════════════');
-    console.log('');
-  }
+  await deliver(to, subject, html);
 };
 
 /**
@@ -114,9 +73,9 @@ export const sendMagicLinkEmail = async (to: string, token: string): Promise<voi
  * @param token - Verification token
  */
 export const sendVerificationEmail = async (to: string, token: string): Promise<void> => {
-  const verifyLink = `${env.FRONTEND_URL}/auth/callback?token=${token}&type=verify`;
+  const verifyLink = `${origin}/auth/callback#token=${token}&type=verify`;
 
-  const subject = 'Verify your email for ProPar';
+  const subject = 'Verify your email for ProPaar';
   const html = `
     <div style="font-family: 'Inter', -apple-system, sans-serif; max-width: 480px; margin: 0 auto; padding: 40px 24px;">
       <div style="text-align: center; margin-bottom: 32px;">
@@ -124,7 +83,7 @@ export const sendVerificationEmail = async (to: string, token: string): Promise<
           <span style="display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; background: #0B0D12; border-radius: 6px;">
             <span style="display: block; width: 10px; height: 10px; background: #2F5DE0; border-radius: 50%;"></span>
           </span>
-          <span style="font-size: 18px; font-weight: 600; color: #0B0D12; letter-spacing: -0.01em;">ProPar</span>
+          <span style="font-size: 18px; font-weight: 600; color: #0B0D12; letter-spacing: -0.01em;">ProPaar</span>
         </div>
       </div>
 
@@ -132,7 +91,7 @@ export const sendVerificationEmail = async (to: string, token: string): Promise<
         Verify your email
       </h1>
       <p style="font-size: 15px; color: #3B3F46; line-height: 1.6; text-align: center; margin: 0 0 28px;">
-        Click the button below to verify your email address and activate your ProPar account. This link will expire in 24 hours.
+        Open the link and enter your sign-up password to verify your ProPaar account. This link will expire in 24 hours.
       </p>
 
       <div style="text-align: center; margin: 0 0 28px;">
@@ -148,29 +107,12 @@ export const sendVerificationEmail = async (to: string, token: string): Promise<
 
       <hr style="border: none; border-top: 1px solid #E7E9EC; margin: 32px 0;" />
       <p style="font-size: 12px; color: #8A8F98; text-align: center;">
-        © ${new Date().getFullYear()} ProPar. Think before you send.
+        © ${new Date().getFullYear()} ProPaar. Think before you send.
       </p>
     </div>
   `;
 
-  if (transporter) {
-    await transporter.sendMail({
-      from: `"ProPar" <${env.SMTP_FROM || (env.SMTP_USER?.includes('@') ? env.SMTP_USER : 'onboarding@resend.dev')}>`,
-      to,
-      subject,
-      html,
-    });
-    console.log(`📧 Verification email sent to ${to}`);
-  } else {
-    // Dev fallback: log to console
-    console.log('');
-    console.log('═══════════════════════════════════════════════');
-    console.log('📧 VERIFICATION EMAIL (dev mode — no SMTP configured)');
-    console.log(`   To: ${to}`);
-    console.log(`   Link: ${verifyLink}`);
-    console.log('═══════════════════════════════════════════════');
-    console.log('');
-  }
+  await deliver(to, subject, html);
 };
 
 /**
@@ -180,9 +122,9 @@ export const sendVerificationEmail = async (to: string, token: string): Promise<
  * @param token - Password reset token
  */
 export const sendPasswordResetEmail = async (to: string, token: string): Promise<void> => {
-  const resetLink = `${env.FRONTEND_URL}/auth/reset-password?token=${token}`;
+  const resetLink = `${origin}/auth/reset-password#token=${token}`;
 
-  const subject = 'Reset your password for ProPar';
+  const subject = 'Reset your password for ProPaar';
   const html = `
     <div style="font-family: 'Inter', -apple-system, sans-serif; max-width: 480px; margin: 0 auto; padding: 40px 24px;">
       <div style="text-align: center; margin-bottom: 32px;">
@@ -190,7 +132,7 @@ export const sendPasswordResetEmail = async (to: string, token: string): Promise
           <span style="display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; background: #0B0D12; border-radius: 6px;">
             <span style="display: block; width: 10px; height: 10px; background: #2F5DE0; border-radius: 50%;"></span>
           </span>
-          <span style="font-size: 18px; font-weight: 600; color: #0B0D12; letter-spacing: -0.01em;">ProPar</span>
+          <span style="font-size: 18px; font-weight: 600; color: #0B0D12; letter-spacing: -0.01em;">ProPaar</span>
         </div>
       </div>
 
@@ -214,27 +156,10 @@ export const sendPasswordResetEmail = async (to: string, token: string): Promise
 
       <hr style="border: none; border-top: 1px solid #E7E9EC; margin: 32px 0;" />
       <p style="font-size: 12px; color: #8A8F98; text-align: center;">
-        © ${new Date().getFullYear()} ProPar. Think before you send.
+        © ${new Date().getFullYear()} ProPaar. Think before you send.
       </p>
     </div>
   `;
 
-  if (transporter) {
-    await transporter.sendMail({
-      from: `"ProPar" <${env.SMTP_FROM || (env.SMTP_USER?.includes('@') ? env.SMTP_USER : 'onboarding@resend.dev')}>`,
-      to,
-      subject,
-      html,
-    });
-    console.log(`📧 Password reset email sent to ${to}`);
-  } else {
-    // Dev fallback: log to console
-    console.log('');
-    console.log('═══════════════════════════════════════════════');
-    console.log('📧 PASSWORD RESET EMAIL (dev mode — no SMTP configured)');
-    console.log(`   To: ${to}`);
-    console.log(`   Link: ${resetLink}`);
-    console.log('═══════════════════════════════════════════════');
-    console.log('');
-  }
+  await deliver(to, subject, html);
 };

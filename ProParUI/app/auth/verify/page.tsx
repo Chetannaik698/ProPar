@@ -29,14 +29,12 @@ export default function VerifyPage() {
   const [isResending, setIsResending] = useState(false);
   const [resent, setResent] = useState(false);
   const [countdown, setCountdown] = useState(0);
-  const [devModeConsoleOnly, setDevModeConsoleOnly] = useState(false);
+  const [error, setError] = useState("");
 
   useEffect(() => {
     const stored = sessionStorage.getItem("propar_verify_email");
     if (stored) setEmail(stored);
 
-    const consoleOnly = sessionStorage.getItem("propar_dev_mode_console_only");
-    if (consoleOnly === "true") setDevModeConsoleOnly(true);
   }, []);
 
   useEffect(() => {
@@ -49,6 +47,7 @@ export default function VerifyPage() {
     if (!email || countdown > 0) return;
 
     setIsResending(true);
+    setError("");
     setResent(false);
 
     try {
@@ -57,7 +56,7 @@ export default function VerifyPage() {
       setCountdown(60);
       setTimeout(() => setResent(false), 3000);
     } catch {
-      // Silently fail — the user can try again
+      setError("Unable to send a link. Please wait a few minutes and try again.");
     } finally {
       setIsResending(false);
     }
@@ -103,7 +102,7 @@ export default function VerifyPage() {
           </h1>
 
           <p className="mb-2 text-center text-[14.5px] leading-relaxed text-[#3B3F46]">
-            We sent a sign-in link to
+            Check for a link at
           </p>
 
           {email && (
@@ -113,20 +112,11 @@ export default function VerifyPage() {
           )}
 
           <p className="mb-6 text-center text-[13.5px] leading-relaxed text-[#8A8F98]">
-            Click the link in your email to sign in. The link expires in 15 minutes.
-            Check your spam folder if you don&apos;t see it.
+            For a new account, open the verification link within 24 hours and enter the password you chose.
+            If you already have an account, sign in with your original method or reset your password.
           </p>
 
-          {devModeConsoleOnly && (
-            <div className="mb-6 rounded-xl border border-amber-200 bg-amber-50/50 p-4 text-left">
-              <p className="text-[13.5px] font-medium text-amber-900 mb-1">
-                Development Notice
-              </p>
-              <p className="text-[12.5px] leading-relaxed text-amber-700">
-                SMTP is not configured in your backend `.env` file. The login link has been printed directly to your backend server terminal console. Copy and paste it to authenticate.
-              </p>
-            </div>
-          )}
+          {error && <p role="alert" className="mb-4 text-sm text-red-600">{error}</p>}
 
           {/* Resend Button */}
           <button
@@ -150,7 +140,7 @@ export default function VerifyPage() {
                 <RefreshCw size={15} />
                 {countdown > 0
                   ? `Resend in ${countdown}s`
-                  : "Resend magic link"}
+                  : "Resend link"}
               </>
             )}
           </button>

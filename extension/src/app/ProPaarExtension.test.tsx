@@ -96,6 +96,7 @@ it('reviews a ChatGPT draft above the dark bar and applies the result without se
 
     expect(sendMessage).toHaveBeenCalledTimes(1);
     expect(sendMessage).toHaveBeenCalledWith(expect.objectContaining({ type: 'PROPAR_ANALYZE', platform: 'chatgpt', prompt: original }), expect.any(Function));
+    expect(sendMessage.mock.calls[0][0]).not.toHaveProperty('history');
     expect(textarea.value).toBe(original);
     const getReplaceButton = () => [...rootElement.querySelectorAll('button')].find((button) => button.textContent?.trim() === 'Replace Prompt');
     await vi.waitFor(async () => {

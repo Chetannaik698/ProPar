@@ -66,12 +66,10 @@ export const connectDB = async (): Promise<boolean> => {
     connectionAttempts = 0; // Reset attempts on successful connection
 
     console.log('✅ MongoDB connected successfully');
-    console.log(`   Database: ${mongoose.connection.name}`);
-    console.log(`   Host: ${mongoose.connection.host}`);
 
     // Handle connection events
-    mongoose.connection.on('error', (error) => {
-      console.error('❌ MongoDB connection error:', error);
+    mongoose.connection.on('error', () => {
+      console.error('MongoDB connection error');
       isConnected = false;
     });
 
@@ -88,12 +86,9 @@ export const connectDB = async (): Promise<boolean> => {
     });
 
     return true;
-  } catch (error) {
+  } catch {
     isConnected = false;
-    console.error(
-      `❌ MongoDB connection attempt ${connectionAttempts} failed: ` +
-        (error instanceof Error ? error.message : 'Unknown error')
-    );
+    console.error('MongoDB connection failed');
     console.warn('⚠️  Server will continue running without database connection');
     console.warn('   Some features may not work until database is available');
     return false;

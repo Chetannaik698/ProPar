@@ -1,84 +1,29 @@
-/**
- * Authentication Routes
- *
- * Defines all authentication-related API endpoints.
- * Mounted at /api/v1/auth
- *
- * @module routes/auth
- */
-
 import { Router } from 'express';
 import { asyncHandler } from '../middleware/errorHandler.js';
 import { requireAuth } from '../middleware/auth.middleware.js';
+import { authLimit } from '../middleware/authLimit.js';
 import {
-  sendMagicLink,
-  verifyMagicLink,
-  googleAuth,
-  appleAuth,
-  microsoftAuth,
-  getMe,
-  checkEmail,
-  signUp,
-  login,
-  verifyEmail,
-  forgotPassword,
-  resetPassword,
-  logout,
+  sendMagicLink, verifyMagicLink, googleAuth, getMe,
+  signUp, login, verifyEmail, forgotPassword, resetPassword, logout,
 } from '../controllers/auth.controller.js';
 
 export const authRoutes = Router();
 
-// ============================================
-// Email Magic Link (Legacy / Parallel)
-// ============================================
+authRoutes.use((_req, res, next) => {
+  res.set('Cache-Control', 'no-store');
+  next();
+});
 
-/** Send a magic-link email */
-authRoutes.post('/email/send', asyncHandler(sendMagicLink));
-
-/** Verify a magic-link token and return JWT */
-authRoutes.post('/email/verify', asyncHandler(verifyMagicLink));
-
-// ============================================
-// Production Password-Based Auth
-// ============================================
-
-/** Check if email is registered */
-authRoutes.post('/check', asyncHandler(checkEmail));
-
-/** Sign up / Register a new user */
-authRoutes.post('/signup', asyncHandler(signUp));
-
-/** Log in an existing user */
-authRoutes.post('/login', asyncHandler(login));
-
-/** Verify email address using verification token */
-authRoutes.post('/verify-email', asyncHandler(verifyEmail));
-
-/** Request forgot password reset email */
-authRoutes.post('/forgot-password', asyncHandler(forgotPassword));
-
-/** Reset password using secure token */
-authRoutes.post('/reset-password', asyncHandler(resetPassword));
-
-/** Log out current user (deletes cookie) */
+const mail = authLimit('mail', 20, 4);
+const password = authLimit('password', 40, 10);
+const identity = authLimit('identity', 60);
+authRoutes.post('/email/send', mail, asyncHandler(sendMagicLink));
+authRoutes.post('/email/verify', password, asyncHandler(verifyMagicLink));
+authRoutes.post('/signup', mail, asyncHandler(signUp));
+authRoutes.post('/login', password, asyncHandler(login));
+authRoutes.post('/verify-email', password, asyncHandler(verifyEmail));
+authRoutes.post('/forgot-password', mail, asyncHandler(forgotPassword));
+authRoutes.post('/reset-password', password, asyncHandler(resetPassword));
 authRoutes.post('/logout', asyncHandler(logout));
-
-// ============================================
-// Social OAuth
-// ============================================
-
-/** Google OAuth — exchange ID token for JWT */
-authRoutes.post('/google', asyncHandler(googleAuth));
-
-/** Apple OAuth — exchange ID token for JWT */
-authRoutes.post('/apple', asyncHandler(appleAuth));
-
-/** Microsoft OAuth — exchange access token for JWT */
-authRoutes.post('/microsoft', asyncHandler(microsoftAuth));
-
-// ============================================
-// Current User
-// ============================================
-
-/** Get current authenticated user */
+authRoutes.post('/google', identity, asyncHandler(googleAuth));
 authRoutes.get('/me', requireAuth, asyncHandler(getMe));

@@ -9,7 +9,7 @@
 
 import crypto from 'node:crypto';
 
-const ITERATIONS = 100000; // Secure standard for PBKDF2 with SHA-512
+const ITERATIONS = 220000;
 const KEY_LENGTH = 64;
 const DIGEST = 'sha512';
 
@@ -57,7 +57,8 @@ export const verifyPassword = async (password: string, storedHash: string): Prom
 
       crypto.pbkdf2(password, salt, iterations, KEY_LENGTH, DIGEST, (err, derivedKey) => {
         if (err) return reject(err);
-        resolve(derivedKey.toString('hex') === hash);
+        const expected = Buffer.from(hash, 'hex');
+        resolve(expected.length === derivedKey.length && crypto.timingSafeEqual(derivedKey, expected));
       });
     } catch (error) {
       reject(error);

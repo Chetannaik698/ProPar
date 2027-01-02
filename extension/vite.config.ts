@@ -17,8 +17,9 @@ export default defineConfig(({ mode }) => {
   }
   const apiUrl = configuredApi || (mode === 'local-api' ? localApi : productionApi);
   const endpoint = new URL(apiUrl);
-  if (endpoint.protocol !== 'https:' && endpoint.protocol !== 'http:') {
-    throw new Error('VITE_API_URL must use HTTP or HTTPS');
+  if (endpoint.protocol !== 'https:' &&
+      !(endpoint.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(endpoint.hostname))) {
+    throw new Error('VITE_API_URL requires HTTPS outside local development');
   }
   const apiHost = `${endpoint.protocol}//${endpoint.hostname}/*`;
   const sites = new Set(manifest.externally_connectable.matches);

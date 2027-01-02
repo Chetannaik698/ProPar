@@ -1,18 +1,18 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef, type FormEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Suspense } from "react";
 import { motion } from "framer-motion";
 import Image from "next/image";
 import { CheckCircle2, XCircle, Loader2 } from "lucide-react";
-import { verifyMagicToken, verifyEmailToken, setToken } from "@/lib/auth";
+import { verifyMagicToken, verifyEmailToken } from "@/lib/auth";
 import { useAuth } from "@/components/AuthContext";
 import Logo from "@/components/Logo";
 import { redirectAfterAuth } from "@/lib/authRedirect";
 
-type CallbackStatus = "loading" | "success" | "error";
+type CallbackStatus = "confirm" | "loading" | "success" | "error";
 
 function CallbackContent() {
   const router = useRouter();
@@ -21,61 +21,46 @@ function CallbackContent() {
   const [errorMsg, setErrorMsg] = useState("");
   const { login } = useAuth();
 
-  useEffect(() => {
-    const token = searchParams.get("token");
-    const type = searchParams.get("type");
+  const [link, setLink] = useState<{ token: string; type: "verify" | "email" }>();
+  const [password, setPassword] = useState("");
+  const loaded = useRef(false);
 
-    if (!token) {
+  useEffect(() => {
+    if (loaded.current) return;
+    loaded.current = true;
+    const fragment = new URLSearchParams(window.location.hash.slice(1));
+    const token = fragment.get("token") || searchParams.get("token");
+    const type = fragment.get("type") || searchParams.get("type");
+    window.history.replaceState(window.history.state, "", window.location.pathname);
+    if (!token || (type !== "verify" && type !== "email")) {
       setStatus("error");
-      setErrorMsg("No authentication token found in the URL.");
+      setErrorMsg("This link is incomplete. Please request a new one.");
       return;
     }
+    setLink({ token, type });
+    setStatus("confirm");
+  }, [searchParams]);
 
-    const handlePostAuthRedirect = () => {
-      redirectAfterAuth(searchParams.get("redirect"), (path) => router.replace(path));
-    };
-
-    const verifyAndLogin = async () => {
-      try {
-        if (type === "email") {
-          // Magic link flow
-          const response = await verifyMagicToken(token);
-          if (response.token) setToken(response.token);
-          login(response.user);
-          setStatus("success");
-
-          // Redirect after a brief success message
-          setTimeout(() => {
-            handlePostAuthRedirect();
-          }, 1500);
-        } else if (type === "verify") {
-          // Email Verification flow
-          const response = await verifyEmailToken(token);
-          if (response.token) setToken(response.token);
-          login(response.user);
-          setStatus("success");
-
-          // Redirect after a brief success message
-          setTimeout(() => {
-            handlePostAuthRedirect();
-          }, 1500);
-        } else {
-          // Unknown type
-          setStatus("error");
-          setErrorMsg("Unknown authentication type.");
-        }
-      } catch (err) {
-        setStatus("error");
-        setErrorMsg(
-          err instanceof Error
-            ? err.message
-            : "Authentication failed. Please try signing in again."
-        );
-      }
-    };
-
-    verifyAndLogin();
-  }, [searchParams, router]);
+  const confirm = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!link || status !== "confirm") return;
+    setStatus("loading");
+    setErrorMsg("");
+    try {
+      const response = link.type === "email"
+        ? await verifyMagicToken(link.token)
+        : await verifyEmailToken(link.token, password);
+      setPassword("");
+      setLink(undefined);
+      login(response.user);
+      setStatus("success");
+      redirectAfterAuth(null, (path) => router.replace(path));
+    } catch (err) {
+      setPassword("");
+      setStatus("confirm");
+      setErrorMsg(err instanceof Error ? err.message : "Please request a new link.");
+    }
+  };
 
   return (
     <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[#FAFBFC] px-5 py-12">
@@ -98,6 +83,27 @@ function CallbackContent() {
 
         {/* Card */}
         <div className="rounded-2xl border border-[#E7E9EC] bg-white px-8 py-10 shadow-[0_1px_2px_rgba(11,13,18,0.04),0_12px_40px_-8px_rgba(11,13,18,0.10)]">
+          {status === "confirm" && link && (
+            <form onSubmit={confirm} className="space-y-5">
+              <h1 className="font-display text-[22px] text-[#0B0D12]">
+                {link.type === "verify" ? "Verify your email" : "Sign in to ProPaar"}
+              </h1>
+              {link.type === "verify" && (
+                <label className="block text-sm text-[#3B3F46]">
+                  Enter the password you chose when signing up.
+                  <input required type="password" autoComplete="current-password" maxLength={256}
+                    value={password} onChange={e => setPassword(e.target.value)}
+                    className="mt-3 w-full rounded-xl border border-[#E7E9EC] px-4 py-3" />
+                </label>
+              )}
+              <p className="text-sm text-[#3B3F46]">Only continue if you requested this email.</p>
+              {errorMsg && <p role="alert" className="text-sm text-red-600">{errorMsg}</p>}
+              <button className="w-full rounded-xl bg-[#0B0D12] px-4 py-3 text-white" type="submit">
+                {link.type === "verify" ? "Verify and sign in" : "Sign in"}
+              </button>
+              <Link href="/auth/login" className="block text-sm text-[#2F5DE0]">Back to sign in</Link>
+            </form>
+          )}
           {status === "loading" && (
             <div className="flex flex-col items-center gap-4">
               <Loader2 className="h-10 w-10 animate-spin text-[#2F5DE0]" />

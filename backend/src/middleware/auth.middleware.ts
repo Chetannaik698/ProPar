@@ -1,18 +1,7 @@
-/**
- * Authentication Middleware
- *
- * Verifies JWT tokens and attaches user data to the request.
- * Use `requireAuth` to protect routes that require authentication.
- *
- * @module middleware/auth
- */
+import type { Request, Response, NextFunction } from 'express';
+import { verifyToken, type JwtPayload } from '../utils/jwt.js';
+import { User } from '../models/User.js';
 
-import { Request, Response, NextFunction } from 'express';
-import { verifyToken, JwtPayload } from '../utils/jwt.js';
-
-/**
- * Extend Express Request to include authenticated user data
- */
 declare global {
   namespace Express {
     interface Request {
@@ -21,85 +10,37 @@ declare global {
   }
 }
 
-/**
- * Require authentication middleware
- *
- * Extracts the JWT from the Authorization header (Bearer token),
- * verifies it, and attaches the decoded payload to `req.user`.
- *
- * @returns 401 if no token or invalid token
- */
-export const requireAuth = (req: Request, res: Response, next: NextFunction): void => {
+export function sessionFromRequest(req: Request): JwtPayload | undefined {
+  const cookie = req.headers.cookie?.match(/(?:^|;)\s*token=([^;]+)/)?.[1];
+  const bearer = req.headers.authorization?.match(/^Bearer (\S+)$/)?.[1];
   try {
-    let token = '';
-
-    // Check cookie first
-    const cookiesHeader = req.headers.cookie;
-    if (cookiesHeader) {
-      const match = cookiesHeader.match(/(^|;)\s*token\s*=\s*([^;]+)/);
-      if (match && match[2]) {
-        token = decodeURIComponent(match[2]);
-      }
-    }
-
-    // Fallback to Bearer token
-    if (!token) {
-      const authHeader = req.headers.authorization;
-      if (authHeader && authHeader.startsWith('Bearer ')) {
-        token = authHeader.split(' ')[1] || '';
-      }
-    }
-
-    if (!token) {
-      res.status(401).json({
-        error: 'Authentication required',
-        message: 'Please sign in to access this resource.',
-      });
-      return;
-    }
-
-    const payload = verifyToken(token);
-    req.user = payload;
-    next();
-  } catch (error) {
-    res.status(401).json({
-      error: 'Invalid or expired token',
-      message: 'Your session has expired. Please sign in again.',
-    });
-  }
-};
-
-/**
- * Optional auth middleware
- *
- * Same as requireAuth, but does NOT reject the request if no token is present.
- * If a valid token is found, attaches `req.user`. Otherwise, continues without it.
- */
-export const optionalAuth = (req: Request, _res: Response, next: NextFunction): void => {
-  try {
-    let token = '';
-
-    const cookiesHeader = req.headers.cookie;
-    if (cookiesHeader) {
-      const match = cookiesHeader.match(/(^|;)\s*token\s*=\s*([^;]+)/);
-      if (match && match[2]) {
-        token = decodeURIComponent(match[2]);
-      }
-    }
-
-    if (!token) {
-      const authHeader = req.headers.authorization;
-      if (authHeader && authHeader.startsWith('Bearer ')) {
-        token = authHeader.split(' ')[1] || '';
-      }
-    }
-
-    if (token) {
-      req.user = verifyToken(token);
-    }
+    const token = cookie ?? bearer;
+    return token ? verifyToken(token) : undefined;
   } catch {
-    // Token is invalid — silently continue without user
+    return undefined;
   }
+}
 
-  next();
-};
+function authenticate(required: boolean) {
+  return async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const session = sessionFromRequest(req);
+      if (session) {
+        const user = await User.findById(session.userId).select('email isEmailVerified +sessionIds');
+        if (user?.isEmailVerified && user.email === session.email && user.sessionIds?.includes(session.jti)) {
+          req.user = session;
+        }
+      }
+      if (required && !req.user) {
+        res.status(401).json({ error: 'Authentication required', message: 'Please sign in to ProPaar again.' });
+        return;
+      }
+      next();
+    } catch (error) {
+      next(error);
+    }
+  };
+}
+
+export const requireAuth = authenticate(true);
+export const optionalAuth = authenticate(false);

@@ -7,6 +7,7 @@
  */
 
 import jwt from 'jsonwebtoken';
+import { randomUUID } from 'node:crypto';
 import { env } from '../config/env.js';
 
 /**
@@ -16,6 +17,7 @@ export interface JwtPayload {
   userId: string;
   email: string;
   googleVerified?: boolean;
+  jti: string;
 }
 
 /**
@@ -46,11 +48,12 @@ const parseDuration = (duration: string): number => {
  * @param email   - User email
  * @returns Signed JWT string
  */
-export const signToken = (userId: string, email: string, googleVerified = false): string => {
+export const sessionSeconds = Math.min(parseDuration(env.JWT_EXPIRES_IN), 7 * 86400);
+export const signToken = (userId: string, email: string, googleVerified = false, jti: string = randomUUID()): string => {
   return jwt.sign(
-    { userId, email, googleVerified } as JwtPayload,
+    { userId, email, googleVerified, jti },
     env.JWT_SECRET as jwt.Secret,
-    { expiresIn: parseDuration(env.JWT_EXPIRES_IN) }
+    { algorithm: 'HS256', expiresIn: sessionSeconds, issuer: 'propaar', audience: 'propaar-session' }
   );
 };
 
@@ -62,5 +65,12 @@ export const signToken = (userId: string, email: string, googleVerified = false)
  * @throws {JsonWebTokenError} If token is invalid or expired
  */
 export const verifyToken = (token: string): JwtPayload => {
-  return jwt.verify(token, env.JWT_SECRET as jwt.Secret) as JwtPayload;
+  const payload = jwt.verify(token, env.JWT_SECRET, {
+    algorithms: ['HS256'], issuer: 'propaar', audience: 'propaar-session',
+  });
+  if (typeof payload === 'string' || !payload.jti || !payload.exp ||
+      typeof payload['userId'] !== 'string' || typeof payload['email'] !== 'string') {
+    throw new Error('Invalid session');
+  }
+  return payload as JwtPayload;
 };

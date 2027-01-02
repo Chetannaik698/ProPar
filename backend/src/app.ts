@@ -20,9 +20,6 @@ import { apiRouter } from './routes/index.js';
 
 const DEFAULT_ALLOWED_ORIGINS = [
   'https://propaar.netlify.app',
-  'https://propar.netlify.app',
-  'https://propaar.com',
-  'https://www.propaar.com',
   'chrome-extension://fjooklahcpljejjjcojldnfhhbjgabpd',
   ...(!isProduction || env.FRONTEND_URL.startsWith('https:') ? [new URL(env.FRONTEND_URL).origin] : []),
 ];
@@ -31,7 +28,7 @@ function getAllowedOrigins(): string[] {
   const configuredOrigins = process.env['ALLOWED_ORIGINS']
     ?.split(',')
     .map((origin) => origin.trim())
-    .filter((origin) => origin.length > 0) ?? [];
+    .filter((origin) => !isProduction ? Boolean(origin) : /^(https:\/\/[^/]+|chrome-extension:\/\/[a-p]{32})$/.test(origin)) ?? [];
 
   return Array.from(new Set([...DEFAULT_ALLOWED_ORIGINS, ...configuredOrigins]));
 }
@@ -43,6 +40,7 @@ function getAllowedOrigins(): string[] {
  */
 export const createApp = (): Application => {
   const app = express();
+  if (env.TRUST_PROXY_HOPS) app.set('trust proxy', env.TRUST_PROXY_HOPS);
 
   // ============================================
   // Security Middleware
@@ -63,7 +61,9 @@ export const createApp = (): Application => {
       return;
     }
     const origin = req.get('Origin');
-    if (!isDevelopment && origin && !allowedOrigins.has(origin)) {
+    const local = isDevelopment && origin && /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
+    const write = !['GET', 'HEAD', 'OPTIONS'].includes(req.method);
+    if ((origin && !allowedOrigins.has(origin) && !local) || (isProduction && write && !origin)) {
       res.status(403).json({ error: 'Origin not allowed.' });
       return;
     }
@@ -75,7 +75,7 @@ export const createApp = (): Application => {
   // ============================================
 
   // Do not log query parameters, referrers or authentication links.
-  morgan.token('route-path', (req: Request) => req.baseUrl + (req.route?.path ?? req.path));
+  morgan.token('route-path', (req: Request) => req.route?.path ? req.baseUrl + req.route.path : '[unmatched]');
   app.use(
     morgan(':method :route-path :status :response-time ms', {
       skip: (req: Request) => req.url === '/health', // Skip health check logs in production
@@ -86,11 +86,15 @@ export const createApp = (): Application => {
   // Body Parsing Middleware
   // ============================================
 
-  // JSON body parser with size limit
-  app.use(express.json({ limit: '10mb' }));
-
-  // URL-encoded body parser
-  app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+  app.use((req, res, next) => {
+    if (req.is('application/x-www-form-urlencoded') || req.is('multipart/form-data') || req.is('text/plain')) {
+      res.sendStatus(415);
+      return;
+    }
+    next();
+  });
+  app.use('/api/v1/auth', express.json({ limit: '20kb' }));
+  app.use(express.json({ limit: '512kb' }));
 
   // ============================================
   // API Routes

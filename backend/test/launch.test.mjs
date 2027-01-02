@@ -7,8 +7,22 @@ process.env.FRONTEND_URL = 'https://propaar.netlify.app';
 process.env.ALLOWED_ORIGINS = 'https://test.example.com';
 process.env.GEMINI_API_KEY = 'fixture-only';
 process.env.JWT_SECRET = 'fixture-only-test-secret';
+process.env.SMTP_HOST = '';
+process.env.SMTP_USER = '';
+process.env.SMTP_PASS = '';
 const { createApp } = await import('../dist/app.js');
 const { GeminiProvider } = await import('../dist/providers/gemini.provider.js');
+
+test('missing SMTP never writes a working authentication link to logs', async t => {
+  const mail = await import('../dist/utils/email.js');
+  const logs = [];
+  for (const level of ['log', 'warn', 'info', 'error']) t.mock.method(console, level, (...args) => logs.push(args));
+  assert.equal(mail.isSmtpConfigured(), false);
+  for (const send of [mail.sendMagicLinkEmail, mail.sendVerificationEmail, mail.sendPasswordResetEmail]) {
+    await assert.rejects(send('private@example.test', 'private-link-token'), /Email unavailable/);
+  }
+  assert.doesNotMatch(JSON.stringify(logs), /private@example|private-link-token/);
+});
 
 test('production accepts the store extension and site and keeps database details private', async t => {
   const server = createApp().listen(0, '127.0.0.1');

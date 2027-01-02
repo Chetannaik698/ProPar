@@ -59,7 +59,7 @@ export const startServer = async (): Promise<void> => {
         console.error(`   Try using a different port or stop the process using port ${PORT}`);
         process.exit(1);
       } else {
-        console.error('❌ Server error:', error);
+        console.error('Server error', error.code);
         process.exit(1);
       }
     });
@@ -93,18 +93,18 @@ export const startServer = async (): Promise<void> => {
 
     // Handle uncaught exceptions
     process.on('uncaughtException', (error: Error) => {
-      console.error('❌ Uncaught Exception:', error);
+      console.error('Uncaught exception', error.name);
       gracefulShutdown('uncaughtException');
     });
 
     // Handle unhandled promise rejections
     process.on('unhandledRejection', (reason: unknown) => {
-      console.error('❌ Unhandled Rejection:', reason);
+      console.error('Unhandled rejection', reason instanceof Error ? reason.name : 'unknown');
       gracefulShutdown('unhandledRejection');
     });
 
   } catch (error) {
-    console.error('❌ Failed to start server:', error);
+    console.error('Failed to start server', error instanceof Error ? error.name : 'unknown');
     process.exit(1);
   }
 };

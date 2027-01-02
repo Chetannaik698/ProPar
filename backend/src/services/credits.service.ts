@@ -1,6 +1,5 @@
 import { User, type ReviewRecord } from '../models/User.js';
 import { AppError } from '../middleware/errorHandler.js';
-import { styleSample } from './style.service.js';
 import type { PlatformId } from '../types/analysis.types.js';
 
 export const REVIEW_LIMIT = 5;
@@ -97,7 +96,7 @@ export async function releaseReview(userId: string, requestId: string) {
   });
 }
 
-export async function completeReview(userId: string, requestId: string, score: number, tags: string[] = []) {
+export async function completeReview(userId: string, requestId: string, score: number) {
   const user = await User.findOneAndUpdate({
     _id: userId,
     reviews: { $elemMatch: { requestId, completedAt: { $exists: false } } },
@@ -105,7 +104,6 @@ export async function completeReview(userId: string, requestId: string, score: n
     $set: {
       'reviews.$.score': score,
       'reviews.$.completedAt': new Date(),
-      'reviews.$.styleTags': styleSample(tags).tags,
     },
     $unset: { 'reviews.$.expiresAt': 1 },
   }, { new: true, runValidators: true, projection: { reviews: 1, email: 1 } });

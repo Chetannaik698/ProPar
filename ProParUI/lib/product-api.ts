@@ -1,12 +1,8 @@
-import { getToken } from "@/lib/auth";
-
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "https://propar-backend.onrender.com";
 
 export async function productApi<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers);
   if (init.body && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
-  const token = getToken();
-  if (token) headers.set("Authorization", `Bearer ${token}`);
 
   const response = await fetch(`${API_BASE}/api/v1${path}`, {
     ...init,

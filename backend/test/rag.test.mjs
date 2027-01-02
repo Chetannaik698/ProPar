@@ -48,11 +48,14 @@ test('routes each platform through the HTTP API and augments the provider reques
   process.env.JWT_SECRET = 'test-secret-for-propar';
   process.env.NODE_ENV = 'test';
   const { createApp } = await import('../dist/app.js');
-  const { signToken } = await import('../dist/utils/jwt.js');
+  const { signToken, verifyToken } = await import('../dist/utils/jwt.js');
   const { User } = await import('../dist/models/User.js');
   const userId = '507f1f77bcf86cd799439011';
-  const headers = { 'Content-Type': 'application/json', Authorization: 'Bearer ' + signToken(userId, 'fixture@example.test') };
-  t.mock.method(User, 'findById', () => ({ select: async () => ({ email: 'fixture@example.test' }) }));
+  const token = signToken(userId, 'fixture@example.test');
+  const headers = { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token };
+  t.mock.method(User, 'findById', () => ({ select: async () => ({
+    email: 'fixture@example.test', isEmailVerified: true, sessionIds: [verifyToken(token).jti],
+  }) }));
   t.mock.method(User, 'updateOne', async () => ({ modifiedCount: 1 }));
   t.mock.method(User, 'findOneAndUpdate', async () => ({ reviews: [] }));
   const server = createApp().listen(0, '127.0.0.1');

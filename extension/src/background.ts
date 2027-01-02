@@ -180,23 +180,27 @@ chrome.runtime.onMessage.addListener((message: unknown, _sender, sendResponse: (
     promptLength: message.prompt.length,
   });
 
-  const requestBody = JSON.stringify({
+  const draft = {
     prompt: message.prompt,
     platform: message.platform,
     ...(message.clarificationAnswers?.length ? { clarificationAnswers: message.clarificationAnswers } : {}),
-    ...(message.history?.length ? { history: message.history } : {}),
-  });
+  };
 
   const requestId = crypto.randomUUID();
   const performFetch = async () => {
     let response: Response | null = null;
     for (let attempt = 0; attempt < 3; attempt += 1) {
       try {
+        // Preferences can change while a review is open or waiting to retry.
+        const context = Array.isArray(message.history) && message.history.length &&
+          ['chatgpt', 'claude', 'gemini'].includes(message.platform) ? message.history.slice(-6) : [];
+        const profile = context.length ? await readProfile() : undefined;
+        const include = typeof profile === 'object' && profile.styleEnabled === true;
         response = await fetch(API_URL, {
           method: 'POST',
           credentials: 'include',
           headers: { 'Content-Type': 'application/json', 'X-Request-Id': requestId },
-          body: requestBody,
+          body: JSON.stringify(include ? { ...draft, history: context } : draft),
           signal: controller.signal,
         });
         if (response.ok) break;

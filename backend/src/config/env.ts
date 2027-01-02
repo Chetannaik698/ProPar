@@ -31,7 +31,8 @@ const envSchema = z.object({
 
   NODE_ENV: z
     .enum(['development', 'production', 'test'])
-    .default('development'),
+    .default(process.env['RENDER'] === 'true' ? 'production' : 'development'),
+  TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(process.env['RENDER'] === 'true' ? 1 : 0),
 
   // Database configuration. Optional for the current analysis-only API path.
   MONGODB_URI: z.preprocess(
@@ -72,22 +73,13 @@ const envSchema = z.object({
   JWT_EXPIRES_IN: z.string().default('7d'),
 
   // Frontend URL for redirects & magic-link emails
-  FRONTEND_URL: z.string().default('http://localhost:3000'),
+  FRONTEND_URL: z.string().url().default('http://localhost:3000'),
 
   // Google OAuth (optional)
   GOOGLE_CLIENT_ID: z.string().optional(),
   GOOGLE_CLIENT_SECRET: z.string().optional(),
 
-  // Apple OAuth (optional)
-  APPLE_CLIENT_ID: z.string().optional(),
-  APPLE_TEAM_ID: z.string().optional(),
-  APPLE_KEY_ID: z.string().optional(),
-
-  // Microsoft OAuth (optional)
-  MICROSOFT_CLIENT_ID: z.string().optional(),
-  MICROSOFT_CLIENT_SECRET: z.string().optional(),
-
-  // SMTP for magic-link emails (optional - falls back to console in dev)
+  // Email authentication requires SMTP.
   SMTP_HOST: z.string().optional(),
   SMTP_PORT: z.preprocess(
     (val) => (val === '' || val === undefined ? undefined : Number(val)),
@@ -111,7 +103,9 @@ export type Env = z.infer<typeof envSchema>;
  */
 export const env: Env = (() => {
   try {
-    return envSchema.parse(process.env);
+    const parsed = envSchema.parse(process.env);
+    if (process.env['RENDER'] === 'true' && parsed.NODE_ENV !== 'test') parsed.NODE_ENV = 'production';
+    return parsed;
   } catch (error) {
     if (error instanceof z.ZodError) {
       const missingVars = error.errors

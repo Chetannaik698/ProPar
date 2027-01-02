@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, FormEvent, Suspense } from "react";
+import { useEffect, useRef, useState, FormEvent, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { motion } from "framer-motion";
@@ -11,7 +11,11 @@ import Logo from "@/components/Logo";
 function ResetPasswordContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const token = searchParams.get("token");
+  const linkToken = useRef<string | null>(null);
+  useEffect(() => {
+    linkToken.current ??= new URLSearchParams(window.location.hash.slice(1)).get("token") || searchParams.get("token");
+    window.history.replaceState(window.history.state, "", window.location.pathname);
+  }, [searchParams]);
 
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -21,6 +25,7 @@ function ResetPasswordContent() {
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    const token = linkToken.current;
     if (!token) {
       setError("Reset token is missing in the URL.");
       return;
@@ -107,7 +112,7 @@ function ResetPasswordContent() {
                     <Lock size={16} />
                   </div>
                   <input
-                    type="password"
+                    type="password" maxLength={256}
                     required
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
@@ -122,7 +127,7 @@ function ResetPasswordContent() {
                     <Lock size={16} />
                   </div>
                   <input
-                    type="password"
+                    type="password" maxLength={256}
                     required
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}

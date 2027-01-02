@@ -1,5 +1,4 @@
 import { styleGuidance, type StyleState } from './style.service.js';
-import { isProduction } from '../config/env.js';
 import { PROPAR_SYSTEM_PROMPT } from '../prompts/propaar.system.js';
 import { cleanPromptText } from '../prompts/plainPrompt.js';
 import { aiAnalysisSchema, type AiAnalysis } from '../schemas/ai-response.schema.js';
@@ -54,7 +53,7 @@ export class AnalysisService {
       .catch((error: unknown) => {
         console.warn('[RAG] Could not retrieve knowledge for analysis', {
           platform,
-          error: error instanceof Error ? error.message : 'Unknown retrieval error',
+          error: error instanceof Error ? error.name : 'Unknown retrieval error',
         });
         return [];
       });
@@ -146,7 +145,7 @@ export class AnalysisService {
 
       console.error('AI response schema validation failed', {
         issueCount: issues.length,
-        issues,
+        fields: issues.map(({ field, code }) => ({ field, code })),
       });
 
       throw new AnalysisServiceError(
@@ -468,7 +467,6 @@ export class AnalysisService {
       model: this.provider.model,
       attempt,
       errorName: error.name,
-      errorMessage: error.message,
       errorCode:
         error instanceof AnalysisServiceError || error instanceof AiProviderError ? error.code : undefined,
       statusCode:
@@ -476,11 +474,6 @@ export class AnalysisService {
           ? error.statusCode
           : undefined,
     };
-
-    if (isProduction) {
-      console.error('AI analysis attempt failed', details);
-      return;
-    }
 
     console.error('AI analysis attempt failed', details);
   }

@@ -29,7 +29,17 @@ export const analysisRequestSchema = z.object({
     .max(10000, { message: 'Prompt must be no more than 10000 characters long.' })
     .refine((value) => value.length > 0, { message: 'Prompt cannot be empty.' }),
   clarificationAnswers: z.array(clarificationAnswerSchema).max(5).optional(),
-  history: z.array(historyItemSchema).max(20).optional(),
+  // Extension 0.5.1 appended the draft and sometimes the result to six prior messages.
+  history: z.array(historyItemSchema).max(8).optional(),
+}).transform((input, context) => {
+  const history = input.history ?? [];
+  const index = history.findIndex(item => item.role === 'user' && item.content === input.prompt);
+  const prior = index < 0 ? history : history.slice(0, index);
+  if (prior.length > 6) {
+    context.addIssue({ code: 'custom', path: ['history'], message: 'Send at most six previous messages.' });
+    return z.NEVER;
+  }
+  return { ...input, history: prior };
 });
 
 export type AnalysisRequestSchema = z.infer<typeof analysisRequestSchema>;

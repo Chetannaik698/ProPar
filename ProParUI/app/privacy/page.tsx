@@ -64,7 +64,7 @@ export default function PrivacyPage() {
 
               <div className="mt-4 flex flex-wrap items-center gap-4 text-[13.5px] text-ink-soft">
                 <p>
-                  <strong>Last updated:</strong> August 22, 2026
+                  <strong>Last updated:</strong> January 2, 2027
                 </p>
                 <span className="text-line">•</span>
                 <p className="font-mono text-[12.5px] text-ink-faint">
@@ -121,7 +121,7 @@ export default function PrivacyPage() {
                     <div className="rounded-lg border border-line bg-mist/30 p-3">
                       <span className="font-semibold text-ink block mb-1">Prompt Data Processing</span>
                       <p className="text-ink-soft leading-snug">
-                        Processed in-memory to generate analysis. Not permanently saved to database logs.
+                        ProPaar sends drafts you submit for review to Google Gemini. Your review history excludes the draft text.
                       </p>
                     </div>
                     <div className="rounded-lg border border-line bg-mist/30 p-3">
@@ -156,7 +156,10 @@ export default function PrivacyPage() {
                       When you use the ProPaar extension, you may provide text such as prompts, instructions, or other content that you choose to analyze.
                     </p>
                     <p>
-                      ProPaar may process this content only to provide the requested prompt analysis and improvement features.
+                      When you request a review, ProPaar sends the draft, platform and any clarification answers to its server and Google Gemini. Avoid submitting passwords, API keys or confidential information.
+                    </p>
+                    <p>
+                      Learn from my usage is off by default. If you turn it on, reviews can include up to six recent messages from the open ChatGPT, Claude or Gemini conversation. Gmail and LinkedIn reviews do not include this chat history.
                     </p>
                     <p>
                       The extension may also process limited technical information necessary for the extension to function, such as information required to communicate with ProPaar&apos;s services.
@@ -201,7 +204,7 @@ export default function PrivacyPage() {
                   </h2>
                   <div className="space-y-3 text-[15px] leading-relaxed text-ink-soft">
                     <p>
-                      ProPaar processes prompt content only when the user requests analysis or improvement.
+                      The extension checks supported editors locally to detect a draft. It sends the draft for analysis when you request a review.
                     </p>
                     <p>
                       We do not sell users&apos; prompt content.
@@ -223,10 +226,10 @@ export default function PrivacyPage() {
                   </h2>
                   <div className="space-y-3 text-[15px] leading-relaxed text-ink-soft">
                     <p>
-                      ProPaar does not intentionally retain users&apos; prompt content longer than necessary to provide the requested functionality.
+                      We store your email, profile details, sign-in information and review activity. An HttpOnly cookie keeps you signed in. ProPaar stores password hashes for email accounts and uses a browser storage flag to remember sign-in status.
                     </p>
                     <p>
-                      If prompt content is temporarily transmitted to a processing service to generate an analysis or improved prompt, it is handled only for that requested operation and is not intentionally stored as a permanent user profile.
+                      Your review history excludes conversation text. When learning is enabled, we store style tags and feedback categories. Turning it off clears these preferences. Feedback you submit separately includes your name, rating, category and message and is visible to the product owner.
                     </p>
                   </div>
                 </article>
@@ -239,10 +242,10 @@ export default function PrivacyPage() {
                   </h2>
                   <div className="space-y-3 text-[15px] leading-relaxed text-ink-soft">
                     <p>
-                      ProPaar may use third-party infrastructure or AI processing services to provide its functionality.
+                      Google Gemini processes reviews and may process your help chat messages and recent help conversation. You can create an account with your name, email address and password. If you choose Google sign-in, Google confirms your identity and shares your email address and basic profile with ProPaar.
                     </p>
                     <p>
-                      When information is transmitted to a third-party service, it is used only as necessary to provide the requested ProPaar functionality and is subject to the applicable service&apos;s privacy and security practices.
+                      Google&apos;s handling of submitted content, including retention and potential use for product improvement, depends on the applicable <a className="underline" href="https://ai.google.dev/gemini-api/terms">Gemini API terms</a> and service tier.
                     </p>
                   </div>
                 </article>

@@ -42,6 +42,21 @@ it('uses the website session for profile and analysis and reuses the request ID 
     const first = new Headers(requests[0].headers).get('X-Request-Id');
     expect(first).toBeTruthy();
     expect(new Headers(requests[1].headers).get('X-Request-Id')).toBe(first);
+    const history = Array.from({ length: 7 }, (_, i) => ({ role: 'user', content: 'earlier ' + i }));
+    const lastBody = () => {
+      const { body } = fetchMock.mock.calls.at(-1)![1] as RequestInit;
+      if (typeof body !== 'string') throw new Error('Missing JSON request');
+      return JSON.parse(body) as { history?: typeof history };
+    };
+    for (const enabled of [false, true]) {
+      fetchMock.mockResolvedValueOnce(Response.json({ user: { ...user, style: { enabled } } }));
+      fetchMock.mockResolvedValueOnce(Response.json({ analysis: {} }));
+      await send({ type: 'PROPAR_ANALYZE', platform: 'claude', prompt: 'A draft', history });
+      expect(lastBody().history).toEqual(enabled ? history.slice(-6) : undefined);
+    }
+    fetchMock.mockResolvedValueOnce(Response.json({ analysis: {} }));
+    await send({ type: 'PROPAR_ANALYZE', platform: 'gmail', prompt: 'A draft', history });
+    expect(lastBody()).not.toHaveProperty('history');
   } finally {
     vi.useRealTimers();
     vi.unstubAllGlobals();

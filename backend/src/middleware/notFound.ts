@@ -18,12 +18,9 @@ import { Request, Response } from 'express';
  * @param req - Express request object
  * @param res - Express response object
  */
-export const notFound = (req: Request, res: Response): void => {
+export const notFound = (_req: Request, res: Response): void => {
   const statusCode = 404;
-  const message = `Route ${req.originalUrl} not found`;
-
-  // Log 404 errors for debugging
-  console.warn(`⚠️  404 Not Found: ${req.method} ${req.originalUrl}`);
+  const message = 'Route not found';
 
   // Send 404 response
   res.status(statusCode).json({

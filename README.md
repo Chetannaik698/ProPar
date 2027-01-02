@@ -21,7 +21,18 @@ Prompt reviews retrieve curated guides shipped in `backend/knowledge`, including
 3. Build the extension with `VITE_WEBSITE_URL` set to the website origin if different from `https://propaar.netlify.app`. The local build defaults to `http://localhost:3000`. Use the same Chrome profile to sign in and install the extension. The worker uses the API's HttpOnly session cookie. If Chrome blocks cross-site cookies for the website and API, allow them for the ProPaar site or host the site and API on the same site.
 4. Release the API and website with the new extension. The extension expects usage data in `GET /api/v1/auth/me`. Older extension versions do not send a session with review requests. Test the release with a separate account and check that the dashboard balance matches the Chrome popup.
 
-The analysis endpoint requires a valid login cookie or bearer token, JSON and an optional UUID in `X-Request-Id`. Retries must keep the same ID. Requests with no session return 401. An exhausted account returns 403 with code `CREDITS_EXHAUSTED`.
+The analysis endpoint requires a valid session, JSON and an optional UUID in `X-Request-Id`. Retries must keep the same ID. Requests with no session return 401. An exhausted account returns 403 with code `CREDITS_EXHAUSTED`.
+
+## Security update for extension 0.5.2
+
+Release the API and website together. The updated API rejects earlier sessions and email links. Users must sign in again or request a fresh email. Keep the same API origin in both builds. Extension 0.5.1 can continue using the new cookie while the store update is pending.
+
+- Set `NODE_ENV=production`, an HTTPS `FRONTEND_URL`, a strong random `JWT_SECRET`, and the correct Google client ID. Restrict `ALLOWED_ORIGINS` to sites and extension IDs you control. Write requests need an approved browser origin. Set `TRUST_PROXY_HOPS` to match the verified reverse proxy path. It defaults to one on Render and zero elsewhere.
+- Configure `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` and a verified `SMTP_FROM`. Email sign-up and recovery require working TLS mail delivery. Confirm delivery with a test mailbox. Check for the generic delivery failure message in server logs.
+- Check that MongoDB creates the unique provider identity index and the TTL index for authentication counters. If duplicate provider records exist, resolve ownership before merging any data. Session IDs are limited to the most recent 20 per account. Logout revokes the current session. Password reset revokes every session and pending email link for that account.
+- Google sign-in uses the verified Google subject. Existing verified email accounts should use their original method. A pending registration needs the sign-up password and email link. A password reset can recover an interrupted registration.
+- Only Google and email sign-in are available. If the earlier Apple or Microsoft routes served real users, arrange verified account recovery for them before rollout. Existing records are preserved.
+- Use a separate test account to check login, dashboard and extension access, logout, recovery and optional learning. Confirm the production Gemini project's data handling terms match your disclosures. Publish the tested 0.5.2 package through the Chrome Web Store.
 
 ## 🌐 Live Production Links
 

@@ -37,7 +37,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     void refreshUser();
     const sync = (event: StorageEvent) => {
-      if (!event.key || event.key === "propar_logged_in" || event.key === "propar_token") void refreshUser();
+      if (!event.key || event.key === "propar_logged_in") void refreshUser();
     };
     window.addEventListener("storage", sync);
     return () => window.removeEventListener("storage", sync);
@@ -55,8 +55,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const logout = () => {
     generation.current++;
-    setUser(null);
-    apiLogout();
+    void apiLogout().then(() => setUser(null)).catch(() => {
+      const message = "Sign-out failed. You may still be signed in. Check your connection and try again.";
+      setError(message);
+      window.alert(message);
+    });
   };
 
   return (

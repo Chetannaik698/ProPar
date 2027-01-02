@@ -66,17 +66,15 @@ export function useAnalysisFlow(platform: ActivePlatformAdapter = getActivePlatf
       const prompt = customPrompt ?? platform.readComposer();
       promptRef.current = prompt;
       setIsOriginalPromptEmpty(prompt.trim().length === 0);
-      includeConversationContextRef.current = includeConversationContext;
-      const conversation = includeConversationContext ? platform.readConversationHistory?.().slice(-6) ?? [] : [];
-      historyRef.current = [...conversation, { role: 'user', content: prompt }];
+      includeConversationContextRef.current = includeConversationContext &&
+        ['chatgpt', 'gemini', 'claude'].includes(platform.backendPlatform);
+      historyRef.current = includeConversationContextRef.current
+        ? platform.readConversationHistory?.().slice(-6) ?? [] : [];
       const res = await analyzePrompt(prompt, platform.backendPlatform, controller.signal, [], historyRef.current);
       if (controller.signal.aborted) return;
       setAnalysis(res.analysis);
       setReviewId(res.meta?.requestId);
       if (res.meta?.creditsRemaining !== undefined) setCreditsRemaining(res.meta.creditsRemaining);
-      if (res.analysis.improvedPrompt) {
-        historyRef.current.push({ role: 'assistant', content: res.analysis.improvedPrompt });
-      }
       console.debug('[ProPaar] Render started', { platform: platform.id });
 
       clearTimers();
@@ -85,7 +83,7 @@ export function useAnalysisFlow(platform: ActivePlatformAdapter = getActivePlatf
       console.debug('[ProPaar] Render completed', { platform: platform.id, phase: res.analysis.needsClarification ? 'clarifying' : 'complete' });
     } catch (err: unknown) {
       if (controller.signal.aborted) return;
-      console.error('[ProPaar] AI analysis failed; showing error instead of fallback analysis', err);
+      console.error('[ProPaar] AI analysis failed');
 
       clearTimers();
       setCompletedStepCount(0);
@@ -115,9 +113,6 @@ export function useAnalysisFlow(platform: ActivePlatformAdapter = getActivePlatf
       setAnalysis(res.analysis);
       setReviewId(res.meta?.requestId);
       if (res.meta?.creditsRemaining !== undefined) setCreditsRemaining(res.meta.creditsRemaining);
-      if (res.analysis.improvedPrompt) {
-        historyRef.current.push({ role: 'assistant', content: res.analysis.improvedPrompt });
-      }
       clearTimers();
       setCompletedStepCount(analysisSteps.length);
       setPhase(res.analysis.needsClarification ? 'clarifying' : 'complete');
